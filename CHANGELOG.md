@@ -1,5 +1,11 @@
 All notable changes to **[Markdown Preview GH](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH)** are documented here.<br>
 
+## [unreleased]
+
+### 🐛 Bug Fixes
+
+- _(markdownPlugin)_ Keep dollar-brace text from turning into math - ([3730cc8](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/3730cc8706323394aa5ca2600c443a1901a89d29))
+
 ## [1.2.1](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.2.0..v1.2.1) - 2026-11-02
 
 ### 🐛 Bug Fixes
