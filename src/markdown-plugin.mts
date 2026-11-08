@@ -118,6 +118,29 @@ function escapeHtmlAttribute(text: string): string {
     return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
+const backslashCode = 0x5c;
+const dollarCode = 0x24;
+const openBraceCode = 0x7b;
+const closeBraceCode = 0x7d;
+
+/**
+ * Reports whether the `${` that starts at `start` is closed by `}$`: the first
+ * unescaped `$` after it must directly follow a `}`. Searches up to `end`.
+ */
+function hasBraceMathClose(source: string, start: number, end: number): boolean {
+    for (let index = start + 2; index < end; index++) {
+        const code = source.charCodeAt(index);
+        if (code === backslashCode) {
+            index += 1;
+            continue;
+        }
+        if (code === dollarCode) {
+            return source.charCodeAt(index - 1) === closeBraceCode;
+        }
+    }
+    return false;
+}
+
 export function createGfmPlugin(getRenderOptions: RenderOptionsProvider): (markdownIt: MarkdownIt) => void {
     return (markdownIt) => installGfmExtensions(markdownIt, getRenderOptions);
 }
@@ -220,6 +243,25 @@ function installGfmExtensions(markdownIt: MarkdownIt, getRenderOptions: RenderOp
                 }
             }
         }
+    });
+
+    // A `$` directly followed by `{` opens math only when a `}$` closes it, as
+    // on GitHub; otherwise it is plain text (`add ${name} and ${time}`). The
+    // rule runs before `text`, so it does not depend on when the built-in math
+    // rule is registered, and it leaves every other `$` to that rule.
+    markdownIt.inline.ruler.before('text', 'github-dollar-brace', (state, silent) => {
+        const { src, pos } = state;
+        if (src.charCodeAt(pos) !== dollarCode || src.charCodeAt(pos + 1) !== openBraceCode || src.charCodeAt(pos - 1) === dollarCode) {
+            return false;
+        }
+        if (hasBraceMathClose(src, pos, state.posMax)) {
+            return false;
+        }
+        if (!silent) {
+            state.pending += '$';
+        }
+        state.pos += 1;
+        return true;
     });
 
     markdownIt.renderer.rules.alert_open = (tokens, idx) => {

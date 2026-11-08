@@ -262,6 +262,12 @@ URI. It installs:
   inputs,
 - an inline rule that expands GitHub emoji shortcodes using
   `emoji-map.mts`,
+- an inline rule, `github-dollar-brace`, registered before `text`, that keeps
+  a `$` directly followed by `{` as plain text unless a `}$` closes it (a
+  `$` that is escaped or doubled is left alone). It matches GitHub, where
+  `add ${name} and ${time}` is text and `${x}$` is a formula, and it leaves
+  every other `$` to VS Code's built-in math rule, which checks the character
+  after a closing `$` but not the one before it,
 - a `renderAttrs` override that drops block-level `dir` attributes, and
   `fence`/`code_block` renderer rules that force code blocks to LTR,
 - the render override that adds the `mpgh-body` wrapper described above and
@@ -1196,7 +1202,8 @@ One test file per module, all run with `npm test`:
   renderer: brightness resolution and lock tests for the fallback config
   of both brightnesses.
 - `test/markdown-plugin.test.mts` - the GFM plugin (task lists, alerts,
-  emoji, code direction, the render wrapper) against a real Markdown-it
+  emoji, code direction, the render wrapper, and the dollar-brace rule against
+  a stand-in for the built-in math rule) against a real Markdown-it
   instance, with the render options injected.
 - `test/theme-extract.test.mts` - extraction and validation helpers.
 - `test/theme-compose.test.mts` - composition templates plus the hash lock:

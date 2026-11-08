@@ -153,6 +153,117 @@ test('emoji shortcodes expand and unknown shortcodes stay as written', () => {
     assert.match(html, /<p>\u{1F389} \u{1F680} :not_an_emoji:<\/p>/u);
 });
 
+/**
+ * Installs a stand-in for the inline rule of VS Code's built-in math
+ * extension (`markdown-math`), written from its shipped code: the opening `$`
+ * is checked on its previous character and the closing `$` on its next one,
+ * never on the character inside the formula. The real extension cannot load
+ * in plain Node, so this keeps the test faithful to the case it guards.
+ */
+function installMathStandIn(md: MarkdownIt): MarkdownIt {
+    const isSpace = (char: string | undefined): boolean => char !== undefined && /^\s$/u.test(char);
+    const isWord = (char: string | undefined): boolean => char !== undefined && /^[\w\d]$/u.test(char);
+    const canOpen = (src: string, at: number): boolean => {
+        const before = src[at - 1];
+        return before !== '$' && before !== '\\' && (before === undefined || isSpace(before) || !isWord(before));
+    };
+    const canClose = (src: string, at: number): boolean => {
+        const after = src[at + 1];
+        return after !== '$' && (after === undefined || isSpace(after) || !isWord(after));
+    };
+    md.inline.ruler.after('escape', 'math_inline', (state, silent) => {
+        const { src } = state;
+        if (src[state.pos] !== '$') {
+            return false;
+        }
+        if (!canOpen(src, state.pos)) {
+            if (!silent) {
+                state.pending += '$';
+            }
+            state.pos += 1;
+            return true;
+        }
+        const start = state.pos + 1;
+        let end = start;
+        for (;;) {
+            end = src.indexOf('$', end);
+            if (end === -1) {
+                break;
+            }
+            let back = end - 1;
+            while (src[back] === '\\') {
+                back -= 1;
+            }
+            if ((end - back) % 2 === 1) {
+                break;
+            }
+            end += 1;
+        }
+        if (end === -1 || end === start || !canClose(src, end)) {
+            if (!silent) {
+                state.pending += '$';
+            }
+            state.pos = start;
+            return true;
+        }
+        if (!silent) {
+            state.push('math_inline', 'math', 0).content = src.slice(start, end);
+        }
+        state.pos = end + 1;
+        return true;
+    });
+    md.renderer.rules['math_inline'] = (tokens, idx) => `<math>${md.utils.escapeHtml(tokens[idx].content)}</math>`;
+    return md;
+}
+
+function renderWithMath(source: string): string {
+    const html = installMathStandIn(createRenderer().md)
+        .render(source)
+        .replace(/^[\s\S]*?<div class="mpgh-content"[^>]*>/, '')
+        .replace(/<\/div>\s*<\/div>\s*$/, '');
+    return html.trim();
+}
+
+test('a dollar sign followed by a brace stays text when no brace-dollar closes it', () => {
+    assert.equal(renderWithMath('Add ${@name} syntax and the ${@time} variable\n'), '<p>Add ${@name} syntax and the ${@time} variable</p>');
+    assert.equal(renderWithMath('Add ${name} syntax and the ${time} variable\n'), '<p>Add ${name} syntax and the ${time} variable</p>');
+});
+
+test('a dollar sign followed by a parenthesis or a letter still opens math', () => {
+    assert.equal(renderWithMath('Add $(name) syntax and the $(time) variable\n'), '<p>Add <math>(name) syntax and the </math>(time) variable</p>');
+    assert.equal(renderWithMath('Add $(@name) syntax and the $(@time) variable\n'), '<p>Add <math>(@name) syntax and the </math>(@time) variable</p>');
+    assert.equal(renderWithMath('Add $@name syntax and the $@time variable\n'), '<p>Add <math>@name syntax and the </math>@time variable</p>');
+});
+
+test('a dollar-brace formula closed by brace-dollar is still math', () => {
+    assert.equal(renderWithMath('${x}$\n'), '<p><math>{x}</math></p>');
+});
+
+test('an unclosed dollar-brace does not stop a later formula from rendering', () => {
+    assert.equal(renderWithMath('${a} and $b$\n'), '<p>${a} and <math>b</math></p>');
+    assert.equal(renderWithMath('${a} and ${b}$\n'), '<p>${a} and <math>{b}</math></p>');
+});
+
+test('ordinary formulas are left to the math rule', () => {
+    assert.equal(renderWithMath('$x$ and $a+b$\n'), '<p><math>x</math> and <math>a+b</math></p>');
+});
+
+test('an escaped dollar sign before a brace stays a literal dollar sign', () => {
+    assert.equal(renderWithMath('\\${a} and \\${b}\n'), '<p>${a} and ${b}</p>');
+});
+
+test('dollar-brace text inside a code span is untouched', () => {
+    assert.equal(renderWithMath('`${a} and ${b}`\n'), '<p><code>${a} and ${b}</code></p>');
+});
+
+test('dollar-brace text inside a link label stays text', () => {
+    assert.equal(renderWithMath('[${a} and ${b}](https://example.com) tail\n'), '<p><a href="https://example.com">${a} and ${b}</a> tail</p>');
+});
+
+test('dollar-brace handling does not change the output when no math rule is installed', () => {
+    assert.equal(render('${x}$ and ${a} ${b}\n').trim(), '<p>${x}$ and ${a} ${b}</p>');
+});
+
 test('code blocks always render left to right without block dir attributes', () => {
     const md = createRenderer({ direction: 'rtl', width: 'normal', themeMode: 'auto' }).md;
     md.core.ruler.push('add-dir', (state) => {
