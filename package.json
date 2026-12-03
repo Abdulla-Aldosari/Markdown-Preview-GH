@@ -519,7 +519,7 @@
         },
         {
           "command": "markdown-preview-gh.openFileOnGitHub",
-          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && !isWeb && markdownPreviewGh.isGitHubRepo",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && !isWeb && mpghGitHubFile",
           "group": "z_gmpSource@1"
         }
       ],

@@ -43,7 +43,7 @@ The entry needs all of these:
 - The file is tracked by git and committed (an ignored, new, or untracked file is not on github.com).
 - The repository has a remote that points at github.com. `origin` is tried first.
 - On the web the entry is never shown.
-- Git must have finished opening the repository. Right after VS Code starts, git can take a moment to find it; the entry appears by itself as soon as git is ready, with no need to close and reopen the file. This also applies to a file shown with **Open as Preview**, which has no source editor beside it.
+- Git must have finished opening the repository. Right after VS Code starts, git can take a moment to find it. The entry is decided for each preview separately: a preview shows it as soon as git is ready, even when it is the only tab or was opened with **Open as Preview**, and two previews open together each follow their own file. When git's answer arrives the preview is rebuilt once, so you may see it blink for a moment (well under a second) just after VS Code starts; a file that is not on GitHub never rebuilds.
 
 A remote can name an alias from your SSH configuration instead of `github.com`, for example `git@github-work:owner/repo.git` with this entry in `~/.ssh/config`:
 
@@ -52,7 +52,7 @@ Host github-work
   HostName github.com
 ```
 
-The extension asks `ssh -G github-work` for the real host name, so this works when `ssh` is installed and the alias resolves to `github.com`. In a remote window the lookup runs on the remote machine, so the alias must exist in the SSH configuration there. If the entry is still missing, turn on the diagnostic log below: a line such as `check: ssh alias github-work -> github.com` shows what `ssh` answered, and `unresolved` means it could not be resolved.
+The extension asks `ssh -G github-work` for the real host name, so this works when `ssh` is installed and the alias resolves to `github.com`. In a remote window the lookup runs on the remote machine, so the alias must exist in the SSH configuration there. If the entry is still missing, turn on the diagnostic log below: a line such as `check: ssh alias github-work -> github.com` shows what `ssh` answered, and `unresolved` means it could not be resolved. The line `verdict: <file> = true` or `= false` shows the decision for each previewed file.
 
 ## Diagnostic log
 

@@ -14,7 +14,7 @@
 
 import type MarkdownIt from 'markdown-it';
 import { emojiMap } from './emoji-map.mts';
-import { buildPreferenceContext } from './preferences-menu.mts';
+import { buildPreferenceContext, githubFileContextKey } from './preferences-menu.mts';
 
 /** The attributes the render wrapper materializes for one document. */
 export interface RenderOptions {
@@ -24,6 +24,12 @@ export interface RenderOptions {
     width: string;
     /** Resolved theme mode: `auto`, `dark`, or `light`. */
     themeMode: string;
+    /**
+     * Whether the document is a committed file of a repository with a GitHub
+     * remote. `true` writes the context value that shows `Open File on
+     * GitHub`; `false` and `undefined` (not worked out yet) write nothing.
+     */
+    githubFile?: boolean;
 }
 
 /**
@@ -303,9 +309,15 @@ function installGfmExtensions(markdownIt: MarkdownIt, getRenderOptions: RenderOp
         const env: RenderEnv | undefined = args[2];
         const doc = env && env.currentDocument;
         const resource = doc ? doc.toString() : '';
-        const { direction, width, themeMode } = getRenderOptions(resource);
+        const { direction, width, themeMode, githubFile } = getRenderOptions(resource);
         currentRenderDirection = direction;
-        const context = markdownIt.utils.escapeHtml(JSON.stringify({ resource, ...buildPreferenceContext({ direction, width, themeMode }) }));
+        const context = markdownIt.utils.escapeHtml(
+            JSON.stringify({
+                resource,
+                ...buildPreferenceContext({ direction, width, themeMode }),
+                ...(githubFile === true ? { [githubFileContextKey]: true } : {}),
+            })
+        );
         const html = reclassifyMermaidPlaceholders(render.apply(markdownIt.renderer, args));
         return `<div class="mpgh-body" dir="${direction}" data-vscode-context='${context}' data-theme-mode="${themeMode}">
                     <div class="mpgh-content" data-content-width="${width}">${html}</div>

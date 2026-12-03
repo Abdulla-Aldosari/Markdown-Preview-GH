@@ -310,7 +310,25 @@ turns the effective options of a document into the context values
 `mpghWidth`, `mpghDirection`, and `mpghTheme`. Every option has a plain
 command and a checked command (title ending with the check mark) that run the
 same handler: a menu entry cannot show a check mark itself, so exactly one of
-the two is visible, chosen by the context value of the preview page.
+the two is visible, chosen by the context value of the preview page. It also
+exports `githubFileContextKey` (`mpghGitHubFile`), the context value that shows
+`Open File on GitHub`; unlike the preference values it is written only when it
+is true (see `github-verdicts.mts`).
+
+### github-verdicts.mts
+
+Pure (no import): the store of the `Open File on GitHub` verdicts, one per
+previewed document, with the check, the rebuild, and the log injected as a
+`VerdictHost`. `createVerdictStore(host)` returns `verdictFor(resource)` (the
+verdict a render should carry: `true`, `false`, or `undefined` while the first
+check runs; the first call starts the check), `recheckAll(reason)`, and
+`recheck(resource, reason)`. A rebuild is requested only when an answer differs
+from what the last render of that document carried, one pause of
+`rebuildDelayMs` (250 ms) after the first such change, shared by all of them.
+A failed check keeps nothing and the next render asks again; requests for a
+document whose check is running cost one more check. Documents that were never
+rendered are never checked. The behavior around it is described with the
+context menu entries below.
 
 ### emoji-map.mts
 
@@ -1077,61 +1095,57 @@ the commands act on a document and receive no document URI from the layer.
 The built-in cut, copy, and paste entries stay. Every `webview/context`
 entry must carry `!mpghViewer`; `test/webview-context-menu.test.mts` locks it.
 
-`openFileOnGitHub` is hidden unless the context key
-`markdownPreviewGh.isGitHubRepo` is set. The extension maintains that key
-through the built-in git extension API (`vscode.git`): whenever the active
-Markdown editor changes, the active tab becomes a Markdown preview editor, or
-a Markdown document opens, it resolves the
-document's repository, looks for a github.com remote (preferring `origin`),
-and sets the key with `setContext`. Files that cannot exist on github.com
-are filtered out in two layers: a fast scan of the repository's change
-lists (untracked and ignored entries, matched case-insensitively on URI
-paths), and the decisive `getObjectDetails('HEAD', relativePath)` check,
-which hides gitignored files and files that were never committed - `git
-status` does not report ignored files through the API at all. The key is
-left untouched when the active editor is not a Markdown document (webview
-focus, Output panel, other editors), so the entry stays visible for the
-previews on screen; a listener on the repository's state re-runs the check
-whenever `git status` finishes. Remote parsing and URL building live in
-the pure `src/github-url.mts` module.
+`openFileOnGitHub` is shown only over a preview whose page carries the
+context value `mpghGitHubFile` (`githubFileContextKey` in
+`preferences-menu.mts`). The value is a fact about the file the preview shows,
+not a window-wide key, so two previews open together each carry the answer for
+their own file (a committed file and an untracked one in the same window).
 
-Two cases need more than the text editor events:
+The answer comes from the built-in git extension API (`vscode.git`) and takes
+longer than a render may wait, so the page is drawn first and corrected after.
+`src/github-verdicts.mts` is the pure store of the verdicts (the check, the
+rebuild, and the log are injected):
 
-- **A preview shown alone.** A file opened with `Open as Preview` is a
-  custom editor tab (`vscode.markdown.preview.editor`) and no text editor
-  exists, so `activeTextEditor` never names its document.
-  `activePreviewEditorUri` reads the active tab of `window.tabGroups`
-  (`TabInputCustom` with that view type), `activeMarkdownUri` prefers it, and
-  `tabGroups.onDidChangeTabs` re-runs the check when another preview tab
-  becomes active (`handleTabsChange`, which skips the document the key
-  already describes).
-- **A window that has just opened.** The first preview can activate this
-  extension before git has scanned the workspace, and until the scan reaches
-  the document's repository `getRepository` answers `null`, so the first
-  check ended with the key `false` and nothing ran it again. `watchGitStartup`
-  (called when the git API is resolved) listens to `onDidOpenRepository` and
-  `onDidChangeState` (the end of git's first scan) and calls
-  `recheckGithubKey`, which repeats the check for the document the key was
-  last computed for. Requests that arrive while a check runs are merged into
-  one more run, so a burst of events (one per repository) costs at most two
-  checks. `getGitApi` keeps only a resolved API, so a git extension that was
-  disabled or not yet available is looked up again by the next check.
+- The plugin's render provider (in `activate`) asks `verdictFor(resource)`.
+  The first call for a document starts its check and answers `undefined`; the
+  page then carries no value and the entry stays hidden. Later renders answer
+  from the store. `RenderOptions.githubFile` carries the verdict to
+  `markdown-plugin.mts`, which writes `mpghGitHubFile: true` into the wrapper's
+  `data-vscode-context` only for a true verdict (false and unknown write
+  nothing, so a page without the value and a page with a false verdict show the
+  same menu). The export paths read `getRenderOptions` directly and never start
+  a check.
+- The store remembers what the last render of each document carried. When a
+  check ends with a different answer it asks for a rebuild: one
+  `markdown.preview.refresh` after a 250 ms pause (`rebuildDelayMs`), shared by
+  every document that changed meanwhile. A confirmation that matches what the
+  page shows rebuilds nothing, and a document that is not on GitHub never
+  rebuilds (its first page without the value is already right). The rebuild
+  replaces the preview's frame: measured on VS Code 1.141.2, about 15 ms of
+  work behind the preview's own 300 ms delay, a blank frame of at most 31 ms,
+  and diagrams redrawn within about 130 ms.
+- `checkGithubFile` in `extension.mts` resolves the repository of the document,
+  looks for a github.com remote (preferring `origin`), and decides. Files that
+  cannot exist on github.com are filtered in two layers: a fast scan of the
+  repository's change lists (untracked and ignored entries, matched
+  case-insensitively on URI paths), and the decisive
+  `getObjectDetails('HEAD', relativePath)` check, which hides gitignored files
+  and files that were never committed - `git status` does not report ignored
+  files through the API at all. It throws when the git extension is not
+  available, so the store keeps no verdict and the next render asks again.
+- The verdicts follow git: `watchGitStartup` (called when the git API is
+  resolved) listens to `onDidOpenRepository` and `onDidChangeState` (the end of
+  git's first scan), because until the scan reaches the repository
+  `getRepository` answers `null` and an early verdict would stay false;
+  `watchRepositoryStatus` listens, once per repository, to its state so a file
+  that is committed or removed changes its preview when `git status` finishes.
+  Each event works every verdict out again. Requests for a document that arrive
+  while its check runs are merged into one more check, so a burst of events (one
+  per repository of a large workspace) costs at most two checks per document.
+  `getGitApi` keeps only a resolved API, so a git extension that was disabled or
+  not yet available is looked up again by the next check.
 
-- **A preview restored alone.** The side preview is a webview panel, so its
-  tab exposes no document, and after a reload a preview that is the only tab
-  fires no text editor event: nothing named a document and the key stayed
-  `false` until the user focused a Markdown source tab. The plugin's render
-  provider (in `activate`) calls `noteRenderedDocument` with the document the
-  rendering names (`env.currentDocument`), and that fills the key only while
-  no document is known (`githubKeyUri` is `undefined`). A rendering never
-  replaces a document an editor or a preview editor tab already named, so a
-  preview rendering in the background cannot flip the key of the one in
-  focus. The export commands read `getRenderOptions` directly and never reach
-  this path.
-
-`githubKeyUri` names the document of the newest check. A check that finishes
-after a newer one began (a slow `getObjectDetails`, an `ssh -G` lookup) drops
-its result instead of writing the key for a document no longer on screen.
+Remote parsing and URL building live in the pure `src/github-url.mts` module.
 
 A remote may name an SSH alias from the user's SSH configuration instead of
 `github.com` (`git@github-work:owner/repo.git`, where `Host github-work` has
@@ -1250,12 +1264,17 @@ One test file per module, all run with `npm test`:
 - `test/ssh-host.test.mts` - `resolveSshHost`: the `ssh -G` call (one
   argument, no shell, a timeout), every failure answering `undefined`, and
   one real call when `ssh` is installed.
+- `test/github-verdicts.test.mts` - the verdict store with a fake host: the
+  first render, one rebuild shared by several documents, no rebuild for a
+  document that is not on GitHub or for a confirmation, rebuilds in both
+  directions, merged rechecks, a failed check, and the default pause.
 - `test/github-command.test.mts` - the Open File on GitHub wiring end to
   end: the extension bundle loaded with a vscode stand-in and a fake git
-  API, driving activation, editor switches, preview editor tabs, the state
-  listener, git that starts late (repository opened, first scan over, git
-  absent at first), stale checks, the HEAD existence check, the SSH alias
-  lookup, and the command itself.
+  API; it renders through the plugin and reads the context values of the
+  page, driving the first render, the rebuild after the answer, two previews
+  with different verdicts, git that starts late (repository opened, first
+  scan over, git absent at first), `git status` changes, a burst of events,
+  the HEAD existence check, the SSH alias lookup, and the command itself.
 - `test/mermaid-theme-logic.test.mts` - the pure logic of the preview
   script.
 - `test/mermaid-diagram-theme.test.mts` - diagram type detection, the
@@ -1420,6 +1439,14 @@ One test file per module, all run with `npm test`:
   `Direction RTL`, and `Theme Dark` moves each mark to the chosen option.
   The preview is rebuilt after every choice, so the spec looks the preview
   frame up again each time.
+- `e2e/github-entry.spec.ts` - a real VS Code window over throwaway git
+  repositories (it needs `git` on `PATH`): the page of a preview carries
+  `mpghGitHubFile` and the context menu lists `Open File on GitHub` for a
+  repository with a GitHub remote and not for one without a remote; and two
+  previews open together (two locked previews, in two groups) carry the
+  verdict of their own file, a committed file `true` and an untracked one
+  `false`. The preview is rebuilt once when the answer arrives, so the spec
+  looks the preview frame up again while it waits.
 - `e2e/mermaid-themes.spec.ts` - UI tests (`npm run test:e2e`) that launch
   a real VS Code window with the extension, open the built-in preview of a
   fixture covering every diagram type, and pin the computed colors of the

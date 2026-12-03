@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { preferenceOptions, preferencesSubmenuId, preferencesSubmenuLabel } from '../src/preferences-menu.mts';
+import { githubFileContextKey, preferenceOptions, preferencesSubmenuId, preferencesSubmenuLabel } from '../src/preferences-menu.mts';
 
 interface MenuEntry {
     command?: string;
@@ -135,6 +135,13 @@ test('the block commands, their keys, and the preview scripts agree with the sou
     const contributes = manifest.contributes as unknown as Record<string, string[]>;
     assert.ok(contributes['markdown.previewScripts'].includes('./dist/block-image.js'));
     assert.ok(contributes['markdown.previewStyles'].includes('./dist/block-image.css'));
+});
+
+test('Open File on GitHub reads the verdict the page carries, never a window-wide key', () => {
+    const entry = entries.filter((item) => item.command === 'markdown-preview-gh.openFileOnGitHub');
+    assert.equal(entry.length, 1);
+    assert.equal(entry[0].when, `(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && !isWeb && ${githubFileContextKey}`);
+    assert.doesNotMatch(JSON.stringify(manifest.contributes), /isGitHubRepo/, 'the old window-wide key is gone from the manifest');
 });
 
 test('the PDF command is listed in the Command Palette for Markdown files on desktop only', () => {

@@ -125,6 +125,15 @@ export const preferenceOptions: readonly PreferenceOption[] = groupDefinitions.f
     })
 );
 
+/**
+ * The context value that tells the menu a document can be opened on
+ * github.com. Unlike the preference values it is a fact about the file, not a
+ * setting, so the page carries it only when it is known and true: a page
+ * without it hides `Open File on GitHub`, which is also what the menu shows
+ * while the answer is still being worked out.
+ */
+export const githubFileContextKey = 'mpghGitHubFile';
+
 /** The effective preferences of a document, as the render wrapper knows them. */
 export interface EffectivePreferences {
     /** Content direction: `ltr`, `rtl`, or `auto`. */

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import MarkdownIt from 'markdown-it';
 import { createGfmPlugin, reclassifyMermaidPlaceholders, type RenderOptions } from '../src/markdown-plugin.mts';
+import { githubFileContextKey } from '../src/preferences-menu.mts';
 
 const defaultOptions: RenderOptions = { direction: 'ltr', width: 'normal', themeMode: 'auto' };
 
@@ -121,6 +122,19 @@ test('the render wrapper carries the effective preferences as context values', (
         mpghDirection: 'rtl',
         mpghTheme: 'dark',
     });
+});
+
+test('the render wrapper carries the GitHub file key only for a true verdict', () => {
+    const contextOf = (githubFile: boolean | undefined): Record<string, unknown> => {
+        const { md } = createRenderer({ ...defaultOptions, githubFile });
+        const html = md.render('x\n', { currentDocument: { toString: () => 'file:///c%3A/a.md' } });
+        const attribute = /data-vscode-context='([^']*)'/.exec(html)?.[1] ?? '';
+        return JSON.parse(attribute.replaceAll('&quot;', '"')) as Record<string, unknown>;
+    };
+    assert.equal(contextOf(true)[githubFileContextKey], true);
+    assert.equal(githubFileContextKey in contextOf(false), false, 'a false verdict writes nothing');
+    assert.equal(githubFileContextKey in contextOf(undefined), false, 'an unknown verdict writes nothing');
+    assert.equal(contextOf(true)['mpghWidth'], 'normal', 'the preference values stay beside it');
 });
 
 test('the render wrapper uses an empty resource when no document is given', () => {
