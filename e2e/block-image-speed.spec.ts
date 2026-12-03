@@ -6,6 +6,7 @@
  *-------------------------------------------------*/
 
 import { expect, test } from '@playwright/test';
+import { progressMinMs } from '../src/preview/block-image-logic.mts';
 import { copyThrough } from './block-image-helpers.mts';
 import { launchVscode, openMarkdownPreview } from './helpers.mts';
 
@@ -14,8 +15,20 @@ test.setTimeout(300000);
 /** How many times each section is copied; the slow case came and went between runs. */
 const rounds = 6;
 
-/** The most a copy without remote pictures may take, from the request to the message, in milliseconds. */
-const copyLimitMs = 400;
+/**
+ * The time the copy itself may take beyond the minimum the progress bar stays
+ * up. The drawing of these sections took 50-60 ms on the fixed code, and the
+ * copy that waited for an idle moment of the page (`toBlob`) took 1.0 s and
+ * 6.7 s, so this margin tells them apart with room on both sides.
+ */
+const copyMarginMs = 400;
+
+/**
+ * The most a copy without remote pictures may take, from the request to the
+ * message, in milliseconds. The message waits for the progress bar to have been
+ * visible for `progressMinMs`, so no copy can finish sooner than that.
+ */
+const copyLimitMs = progressMinMs + copyMarginMs;
 
 /*
  * A section without remote pictures must not wait. Turning the drawn image into
