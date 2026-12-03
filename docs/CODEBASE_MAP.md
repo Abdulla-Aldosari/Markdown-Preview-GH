@@ -1080,7 +1080,8 @@ entry must carry `!mpghViewer`; `test/webview-context-menu.test.mts` locks it.
 `openFileOnGitHub` is hidden unless the context key
 `markdownPreviewGh.isGitHubRepo` is set. The extension maintains that key
 through the built-in git extension API (`vscode.git`): whenever the active
-Markdown editor changes or a Markdown document opens, it resolves the
+Markdown editor changes, the active tab becomes a Markdown preview editor, or
+a Markdown document opens, it resolves the
 document's repository, looks for a github.com remote (preferring `origin`),
 and sets the key with `setContext`. Files that cannot exist on github.com
 are filtered out in two layers: a fast scan of the repository's change
@@ -1093,6 +1094,44 @@ focus, Output panel, other editors), so the entry stays visible for the
 previews on screen; a listener on the repository's state re-runs the check
 whenever `git status` finishes. Remote parsing and URL building live in
 the pure `src/github-url.mts` module.
+
+Two cases need more than the text editor events:
+
+- **A preview shown alone.** A file opened with `Open as Preview` is a
+  custom editor tab (`vscode.markdown.preview.editor`) and no text editor
+  exists, so `activeTextEditor` never names its document.
+  `activePreviewEditorUri` reads the active tab of `window.tabGroups`
+  (`TabInputCustom` with that view type), `activeMarkdownUri` prefers it, and
+  `tabGroups.onDidChangeTabs` re-runs the check when another preview tab
+  becomes active (`handleTabsChange`, which skips the document the key
+  already describes).
+- **A window that has just opened.** The first preview can activate this
+  extension before git has scanned the workspace, and until the scan reaches
+  the document's repository `getRepository` answers `null`, so the first
+  check ended with the key `false` and nothing ran it again. `watchGitStartup`
+  (called when the git API is resolved) listens to `onDidOpenRepository` and
+  `onDidChangeState` (the end of git's first scan) and calls
+  `recheckGithubKey`, which repeats the check for the document the key was
+  last computed for. Requests that arrive while a check runs are merged into
+  one more run, so a burst of events (one per repository) costs at most two
+  checks. `getGitApi` keeps only a resolved API, so a git extension that was
+  disabled or not yet available is looked up again by the next check.
+
+- **A preview restored alone.** The side preview is a webview panel, so its
+  tab exposes no document, and after a reload a preview that is the only tab
+  fires no text editor event: nothing named a document and the key stayed
+  `false` until the user focused a Markdown source tab. The plugin's render
+  provider (in `activate`) calls `noteRenderedDocument` with the document the
+  rendering names (`env.currentDocument`), and that fills the key only while
+  no document is known (`githubKeyUri` is `undefined`). A rendering never
+  replaces a document an editor or a preview editor tab already named, so a
+  preview rendering in the background cannot flip the key of the one in
+  focus. The export commands read `getRenderOptions` directly and never reach
+  this path.
+
+`githubKeyUri` names the document of the newest check. A check that finishes
+after a newer one began (a slow `getObjectDetails`, an `ssh -G` lookup) drops
+its result instead of writing the key for a document no longer on screen.
 
 A remote may name an SSH alias from the user's SSH configuration instead of
 `github.com` (`git@github-work:owner/repo.git`, where `Host github-work` has
@@ -1213,8 +1252,10 @@ One test file per module, all run with `npm test`:
   one real call when `ssh` is installed.
 - `test/github-command.test.mts` - the Open File on GitHub wiring end to
   end: the extension bundle loaded with a vscode stand-in and a fake git
-  API, driving activation, editor switches, the state listener, the HEAD
-  existence check, the SSH alias lookup, and the command itself.
+  API, driving activation, editor switches, preview editor tabs, the state
+  listener, git that starts late (repository opened, first scan over, git
+  absent at first), stale checks, the HEAD existence check, the SSH alias
+  lookup, and the command itself.
 - `test/mermaid-theme-logic.test.mts` - the pure logic of the preview
   script.
 - `test/mermaid-diagram-theme.test.mts` - diagram type detection, the

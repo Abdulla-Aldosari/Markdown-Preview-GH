@@ -43,6 +43,7 @@ The entry needs all of these:
 - The file is tracked by git and committed (an ignored, new, or untracked file is not on github.com).
 - The repository has a remote that points at github.com. `origin` is tried first.
 - On the web the entry is never shown.
+- Git must have finished opening the repository. Right after VS Code starts, git can take a moment to find it; the entry appears by itself as soon as git is ready, with no need to close and reopen the file. This also applies to a file shown with **Open as Preview**, which has no source editor beside it.
 
 A remote can name an alias from your SSH configuration instead of `github.com`, for example `git@github-work:owner/repo.git` with this entry in `~/.ssh/config`:
 

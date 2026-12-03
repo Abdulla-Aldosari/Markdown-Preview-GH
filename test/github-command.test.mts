@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import * as esbuild from 'esbuild';
+import MarkdownIt from 'markdown-it';
 import { createBuildOptions } from '../build/bundle.mts';
 
 /** A minimal file-URI stand-in: keeps the raw string and decodes its path. */
@@ -80,10 +81,28 @@ interface Harness {
     errors: string[];
     fireActiveEditor: (editor: unknown) => void;
     fireDocOpen: (document: unknown) => void;
-    window: { activeTextEditor: unknown };
+    fireRepositoryOpened: () => void;
+    fireGitState: () => void;
+    fireTabsChange: () => void;
+    window: { activeTextEditor: unknown; activeTab: unknown };
+    /** What the git extension reports: `getRepository` answers null while hidden, and the extension is absent while missing. */
+    git: { repositoryHidden: boolean; missing: boolean };
     outputLines: string[];
     outputChannelCreated: boolean;
 }
+
+/** A stand-in for `vscode.TabInputCustom`. */
+class FakeTabInputCustom {
+    readonly uri: FakeUri;
+    readonly viewType: string;
+
+    constructor(uri: FakeUri, viewType: string) {
+        this.uri = uri;
+        this.viewType = viewType;
+    }
+}
+
+const previewEditorViewType = 'vscode.markdown.preview.editor';
 
 const githubContextKey = 'markdownPreviewGh.isGitHubRepo';
 const openFileCommand = 'markdown-preview-gh.openFileOnGitHub';
@@ -138,7 +157,7 @@ function getExtensionBundle(): Promise<string> {
 }
 
 /** Loads the real extension bundle with a vscode stand-in and activates it. */
-async function activateExtension(vscodeStub: Record<string, unknown>, sshHosts: Record<string, string> = {}): Promise<void> {
+async function activateExtension(vscodeStub: Record<string, unknown>, sshHosts: Record<string, string> = {}): Promise<{ extendMarkdownIt(markdownIt: MarkdownIt): MarkdownIt }> {
     const code = await getExtensionBundle();
     const module = { exports: {} as Record<string, unknown> };
     vm.runInNewContext(code, {
@@ -168,12 +187,17 @@ async function activateExtension(vscodeStub: Record<string, unknown>, sshHosts: 
         setTimeout,
         clearTimeout,
     });
-    const activate = module.exports.activate as (context: unknown) => unknown;
+    const activate = module.exports.activate as (context: unknown) => { extendMarkdownIt(markdownIt: MarkdownIt): MarkdownIt };
     const context = {
         workspaceState: { get: () => ({}), update: () => undefined },
         subscriptions: [] as unknown[],
     };
-    activate(context);
+    return activate(context);
+}
+
+/** Renders a document through the extension's plugin, as the built-in preview does. */
+function renderPreview(api: { extendMarkdownIt(markdownIt: MarkdownIt): MarkdownIt }, document: string): void {
+    api.extendMarkdownIt(new MarkdownIt()).render('# title\n', { currentDocument: FakeUri.parse(document) });
 }
 
 /** Builds the vscode stand-in and returns the harness the test drives. */
@@ -185,18 +209,34 @@ function createHarness(repo: FakeRepo, options: { diagnosticLogging?: boolean } 
         errors: [],
         fireActiveEditor: () => {},
         fireDocOpen: () => {},
-        window: { activeTextEditor: undefined },
+        fireRepositoryOpened: () => {},
+        fireGitState: () => {},
+        fireTabsChange: () => {},
+        window: { activeTextEditor: undefined, activeTab: undefined },
+        git: { repositoryHidden: false, missing: false },
         outputLines: [],
         outputChannelCreated: false,
     };
+    const gitApi = {
+        getRepository: () => (harness.git.repositoryHidden ? null : repo),
+        onDidOpenRepository: (listener: () => void) => {
+            harness.fireRepositoryOpened = listener;
+            return { dispose: () => {} };
+        },
+        onDidChangeState: (listener: () => void) => {
+            harness.fireGitState = listener;
+            return { dispose: () => {} };
+        },
+    };
     const vscodeStub = {
         Uri: FakeUri,
+        TabInputCustom: FakeTabInputCustom,
         extensions: {
             getExtension: (id: string) =>
-                id === 'vscode.git'
+                id === 'vscode.git' && !harness.git.missing
                     ? {
                           isActive: true,
-                          exports: { enabled: true, getAPI: () => ({ getRepository: () => repo }) },
+                          exports: { enabled: true, getAPI: () => gitApi },
                       }
                     : undefined,
             onDidChange: () => ({ dispose: () => {} }),
@@ -223,6 +263,15 @@ function createHarness(repo: FakeRepo, options: { diagnosticLogging?: boolean } 
                 return { dispose: () => {} };
             },
             onDidChangeTextEditorSelection: () => ({ dispose: () => {} }),
+            tabGroups: {
+                get activeTabGroup() {
+                    return { activeTab: harness.window.activeTab === undefined ? undefined : { input: harness.window.activeTab } };
+                },
+                onDidChangeTabs: (listener: () => void) => {
+                    harness.fireTabsChange = listener;
+                    return { dispose: () => {} };
+                },
+            },
             showErrorMessage: (message: string) => {
                 harness.errors.push(message);
                 return Promise.resolve(undefined);
@@ -470,4 +519,191 @@ test('an SSH alias that ssh cannot resolve keeps the entry hidden and is logged'
 
     assert.equal(harness.setContext.get(githubContextKey), false);
     assert.match(harness.outputLines.join('\n'), /ssh alias unknown-alias -> unresolved/);
+});
+
+test('a document shown only as a preview editor sets the key and the menu command opens it', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(trackedUri), previewEditorViewType);
+    await activateExtension(vscodeStub);
+    await flush();
+
+    // No text editor exists: the preview editor is the only tab of the window.
+    assert.equal(harness.window.activeTextEditor, undefined);
+    assert.equal(harness.setContext.get(githubContextKey), true);
+
+    await harness.commands.get(openFileCommand)!({ resource: trackedUri });
+    await flush();
+    assert.deepEqual(harness.opened, ['https://github.com/owner/repo/blob/main/docs/tracked.md']);
+});
+
+test('switching to another preview editor tab recomputes the key for its document', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(trackedUri), previewEditorViewType);
+    await activateExtension(vscodeStub);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(untrackedUri), previewEditorViewType);
+    harness.fireTabsChange();
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false);
+
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(trackedUri), previewEditorViewType);
+    harness.fireTabsChange();
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+});
+
+test('a key computed before git found the repository is corrected when the repository opens', async () => {
+    // The reported case: VS Code opens a workspace and a preview is shown at
+    // once; git has not scanned yet, so getRepository answers null.
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    harness.git.repositoryHidden = true;
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(trackedUri), previewEditorViewType);
+    await activateExtension(vscodeStub);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false);
+
+    harness.git.repositoryHidden = false;
+    harness.fireRepositoryOpened();
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+});
+
+test('the end of the first git scan also corrects the key', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    harness.git.repositoryHidden = true;
+    await activateExtension(vscodeStub);
+    await flush();
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false);
+
+    harness.git.repositoryHidden = false;
+    harness.fireGitState();
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+});
+
+test('a burst of git events costs at most two checks', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo, { diagnosticLogging: true });
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(trackedUri), previewEditorViewType);
+    await activateExtension(vscodeStub);
+    await flush();
+    const before = harness.outputLines.filter((line) => line.includes('key: recheck')).length;
+
+    for (let index = 0; index < 20; index += 1) {
+        harness.fireRepositoryOpened();
+    }
+    await flush();
+    const rechecks = harness.outputLines.filter((line) => line.includes('key: recheck')).length - before;
+    assert.ok(rechecks >= 1 && rechecks <= 2, `rechecks: ${rechecks}`);
+});
+
+test('a git extension that is missing at first and present later is found again', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    harness.git.missing = true;
+    await activateExtension(vscodeStub);
+    await flush();
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false);
+
+    harness.git.missing = false;
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+});
+
+test('an older check that ends after a newer one cannot overwrite the key', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    await activateExtension(vscodeStub);
+    await flush();
+
+    let releaseSlow: () => void = () => {};
+    const slowGate = new Promise<void>((resolve) => {
+        releaseSlow = resolve;
+    });
+    const original = repo.getObjectDetails;
+    repo.getObjectDetails = async (treeish, relPath) => {
+        if (relPath === 'docs/tracked.md') {
+            await slowGate;
+        }
+        return original(treeish, relPath);
+    };
+
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+    // The slow check for the tracked file is waiting; the user moves to an untracked file.
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(untrackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false);
+
+    releaseSlow();
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false, 'the late answer for the old document must be dropped');
+});
+
+test('a side preview restored alone after a reload names its document through its rendering', async () => {
+    // The reported case: no text editor and no preview editor tab (the side
+    // preview is a webview panel), so only the rendering knows the document.
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    const api = await activateExtension(vscodeStub);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false, 'nothing names a document yet');
+
+    renderPreview(api, trackedUri);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+});
+
+test('a rendering never replaces the document an editor already named', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    const api = await activateExtension(vscodeStub);
+    await flush();
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+
+    // Another preview (an untracked file) renders in the background.
+    renderPreview(api, untrackedUri);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), true);
+});
+
+test('a rendering of a document outside git leaves the key false', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    const api = await activateExtension(vscodeStub);
+    await flush();
+
+    renderPreview(api, untrackedUri);
+    await flush();
+    assert.equal(harness.setContext.get(githubContextKey), false);
+});
+
+test('a custom editor of another type does not set the key', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    const { harness, vscodeStub } = createHarness(repo);
+    harness.window.activeTab = new FakeTabInputCustom(FakeUri.parse(trackedUri), 'someOther.customEditor');
+    await activateExtension(vscodeStub);
+    await flush();
+    harness.fireTabsChange();
+    await flush();
+
+    assert.equal(harness.setContext.get(githubContextKey), false);
 });

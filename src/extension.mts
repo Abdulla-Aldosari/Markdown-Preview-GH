@@ -225,11 +225,19 @@ export function activate(context: vscode.ExtensionContext, services?: DesktopSer
             }
         })
     );
+    if (vscode.window.tabGroups?.onDidChangeTabs) {
+        context.subscriptions.push(vscode.window.tabGroups.onDidChangeTabs(handleTabsChange));
+    }
 
-    // Seed the context key for the editor the user is looking at right now.
+    // Seed the context key for the document the user is looking at right now.
     void updateGithubContextKey(activeMarkdownUri());
 
-    const gfmPlugin = createGfmPlugin(getRenderOptions);
+    // Only a preview rendering calls this provider with the document it shows;
+    // the export paths read `getRenderOptions` directly and must not set the key.
+    const gfmPlugin = createGfmPlugin((resource) => {
+        noteRenderedDocument(resource);
+        return getRenderOptions(resource);
+    });
     return {
         /**
          * Receives the preview's Markdown-it instance.
@@ -357,6 +365,10 @@ interface GitRepositoryLike {
 
 interface GitApiLike {
     getRepository(uri: vscode.Uri): GitRepositoryLike | null;
+    /** Fires when git opens a repository, including the ones its first scan finds. */
+    onDidOpenRepository: vscode.Event<unknown>;
+    /** Fires when git moves from `uninitialized` to `initialized` (its first scan is over). */
+    onDidChangeState: vscode.Event<unknown>;
 }
 
 interface GitExtensionLike {
@@ -366,6 +378,9 @@ interface GitExtensionLike {
 
 /** The context key that gates the `webview/context` menu entry. */
 const githubContextKey = 'markdownPreviewGh.isGitHubRepo';
+
+/** The view type of the built-in Markdown preview shown as an editor (`Open as Preview`). */
+const markdownPreviewEditorViewType = 'vscode.markdown.preview.editor';
 
 /** Diagnostic output channel, created only while diagnostic logging is on. */
 let diagnosticLogChannel: vscode.OutputChannel | undefined;
@@ -407,14 +422,24 @@ let lastGithubRepoState: boolean | undefined;
 /** Listener on the current repository's state, rechecking the key after every `git status`. */
 let repoStateListener: vscode.Disposable | undefined;
 
+/** The document the context key was last computed for; a newer check replaces it, and an older one that ends later must not write. */
+let githubKeyUri: vscode.Uri | undefined;
+
 /**
  * Resolves the API of the built-in git extension, activating it when needed.
  * Returns `undefined` when the extension is unavailable (web, disabled, or
- * not installed).
+ * not installed). Only a resolved API is kept: git can be disabled now and
+ * enabled later, so a failure is tried again on the next check.
  */
 function getGitApi(): Promise<GitApiLike | undefined> {
     if (!gitApiPromise) {
-        gitApiPromise = resolveGitApi();
+        const attempt = resolveGitApi();
+        gitApiPromise = attempt;
+        void attempt.then((api) => {
+            if (!api && gitApiPromise === attempt) {
+                gitApiPromise = undefined;
+            }
+        });
     }
     return gitApiPromise;
 }
@@ -432,7 +457,9 @@ async function resolveGitApi(): Promise<GitApiLike | undefined> {
         }
         if (git.exports && git.exports.enabled) {
             logDiagnostic('git api: resolved');
-            return git.exports.getAPI(1);
+            const api = git.exports.getAPI(1);
+            watchGitStartup(api);
+            return api;
         }
         logDiagnostic('git api: vscode.git exports are unavailable or disabled');
     } catch (error) {
@@ -440,6 +467,52 @@ async function resolveGitApi(): Promise<GitApiLike | undefined> {
         logDiagnostic(`git api: getAPI threw: ${message}`);
     }
     return undefined;
+}
+
+/** Whether a recheck of the context key is running, and whether another was asked for meanwhile. */
+let recheckRunning = false;
+let recheckAgain = false;
+
+/**
+ * Runs the check of the context key again for the document on screen.
+ * Requests that arrive while a check runs are merged into one more run, so a
+ * burst of git events (one per repository of a large workspace) costs at
+ * most two checks.
+ */
+async function recheckGithubKey(reason: string): Promise<void> {
+    if (recheckRunning) {
+        recheckAgain = true;
+        return;
+    }
+    recheckRunning = true;
+    try {
+        do {
+            recheckAgain = false;
+            if (githubKeyUri) {
+                logDiagnostic(`key: recheck (${reason})`);
+                await updateGithubContextKey(githubKeyUri);
+            }
+        } while (recheckAgain);
+    } catch (error) {
+        logDiagnostic(`key: recheck failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+        recheckRunning = false;
+    }
+}
+
+/**
+ * Makes the context key follow the start of the git extension. This
+ * extension can activate before git finishes its first scan (the first
+ * preview that renders activates it), and until the scan reaches the
+ * document's repository `getRepository` answers `null`, so an early check
+ * would leave the key false until the user reopened the file. Every
+ * repository that opens, and the end of the first scan, run the check again.
+ */
+function watchGitStartup(api: GitApiLike): void {
+    extensionContext?.subscriptions.push(
+        api.onDidOpenRepository(() => void recheckGithubKey('repository opened')),
+        api.onDidChangeState(() => void recheckGithubKey('git state changed'))
+    );
 }
 
 /** Host names already resolved for SSH aliases; a lookup that found a host is kept for the session. */
@@ -534,13 +607,71 @@ async function resolveGithubLocation(uri: vscode.Uri): Promise<GithubFileLocatio
     return { ...repoRef, branch, relativePath };
 }
 
-/** Returns the URI of the active editor when it holds a Markdown document. */
+/**
+ * Returns the document of the active tab when that tab is the Markdown
+ * preview opened as an editor (`Open as Preview`). Such a tab has no text
+ * editor, so `activeTextEditor` never names its document. Returns
+ * `undefined` for any other tab and where the tab API is missing.
+ */
+function activePreviewEditorUri(): vscode.Uri | undefined {
+    const input = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input;
+    if (typeof vscode.TabInputCustom === 'function' && input instanceof vscode.TabInputCustom && input.viewType === markdownPreviewEditorViewType) {
+        return input.uri;
+    }
+    return undefined;
+}
+
+/** Returns the Markdown document the user is looking at: the active preview editor, else the active text editor when it holds Markdown. */
 function activeMarkdownUri(): vscode.Uri | undefined {
+    const previewUri = activePreviewEditorUri();
+    if (previewUri) {
+        return previewUri;
+    }
     const editor = vscode.window.activeTextEditor;
     if (editor && editor.document.languageId === 'markdown') {
         return editor.document.uri;
     }
     return undefined;
+}
+
+/**
+ * Lets a rendering name the document of the context key when nothing else
+ * has. The tab of the side preview (a webview panel) exposes no document, and
+ * a preview that VS Code restores after a reload, or that is the only tab,
+ * never fires a text editor event, so `activeMarkdownUri` finds nothing and
+ * the key would stay false until the user focused a Markdown source tab. A
+ * rendering always names its document (`env.currentDocument`).
+ *
+ * Only a key with no document is filled: a document that an editor or a
+ * preview editor tab already named is never replaced by whichever preview
+ * happened to render last.
+ * @param resource The document URI as a string, or `''` when the render has none.
+ */
+function noteRenderedDocument(resource: string): void {
+    if (!resource || githubKeyUri !== undefined) {
+        return;
+    }
+    let uri: vscode.Uri;
+    try {
+        uri = vscode.Uri.parse(resource);
+    } catch {
+        return;
+    }
+    logDiagnostic(`key: no document known, using the rendered one ${resource}`);
+    void updateGithubContextKey(uri);
+}
+
+/**
+ * Recomputes the context key when the active tab becomes a Markdown preview
+ * editor. Switching between such tabs fires no text editor event, and tab
+ * events also fire for changes that name the same document, which are skipped.
+ */
+function handleTabsChange(): void {
+    const uri = activePreviewEditorUri();
+    if (uri && uri.toString() !== githubKeyUri?.toString()) {
+        logDiagnostic(`active tab: markdown preview editor ${uri.toString()}`);
+        void updateGithubContextKey(uri);
+    }
 }
 
 /**
@@ -551,19 +682,30 @@ function activeMarkdownUri(): vscode.Uri | undefined {
  * showing the entry as soon as git notices them.
  */
 async function updateGithubContextKey(uri: vscode.Uri | undefined): Promise<void> {
+    githubKeyUri = uri;
     if (repoStateListener) {
         repoStateListener.dispose();
         repoStateListener = undefined;
     }
     if (uri) {
         const api = await getGitApi();
+        if (githubKeyUri !== uri) {
+            logDiagnostic('key: a newer check took over');
+            return;
+        }
         const repository = api ? api.getRepository(uri) : null;
         if (repository) {
             repoStateListener = repository.state.onDidChange(() => void updateGithubContextKey(uri));
             logDiagnostic('key: listening for git status updates');
+        } else {
+            logDiagnostic('key: no repository found for the document yet');
         }
     }
     const isGithubRepo = uri ? (await resolveGithubLocation(uri)) !== undefined : false;
+    if (githubKeyUri !== uri) {
+        logDiagnostic('key: a newer check took over, result dropped');
+        return;
+    }
     logDiagnostic(`key: ${githubContextKey} = ${isGithubRepo}`);
     if (isGithubRepo === lastGithubRepoState) {
         return;
