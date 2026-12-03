@@ -474,52 +474,52 @@
       "webview/context": [
         {
           "command": "markdown-preview-gh.copyTableAsPng",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && mpghBlock == 'table' && markdownPreviewGh.canCopyBlockImage",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && mpghBlock == 'table' && markdownPreviewGh.canCopyBlockImage",
           "group": "z_gmpBlock@1"
         },
         {
           "command": "markdown-preview-gh.copyCodeBlockAsPng",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && mpghBlock == 'code' && markdownPreviewGh.canCopyBlockImage",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && mpghBlock == 'code' && markdownPreviewGh.canCopyBlockImage",
           "group": "z_gmpBlock@2"
         },
         {
           "command": "markdown-preview-gh.copyDiagramAsPng",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && mpghBlock == 'diagram' && markdownPreviewGh.canCopyBlockImage",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && mpghBlock == 'diagram' && markdownPreviewGh.canCopyBlockImage",
           "group": "z_gmpBlock@3"
         },
         {
           "command": "markdown-preview-gh.copySectionAsPng",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && mpghBlock == 'section' && markdownPreviewGh.canCopyBlockImage",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && mpghBlock == 'section' && markdownPreviewGh.canCopyBlockImage",
           "group": "z_gmpBlock@4"
         },
         {
           "command": "markdown-preview-gh.openInBrowser",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && !isWeb && isWorkspaceTrusted",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && !isWeb && isWorkspaceTrusted",
           "group": "z_gmpExport@1"
         },
         {
           "command": "markdown-preview-gh.print",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && !isWeb && isWorkspaceTrusted",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && !isWeb && isWorkspaceTrusted",
           "group": "z_gmpExport@2"
         },
         {
           "submenu": "markdown-preview-gh.exportAs",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && isWorkspaceTrusted",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && isWorkspaceTrusted",
           "group": "z_gmpExport@3"
         },
         {
           "submenu": "markdown-preview-gh.preferences",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer",
           "group": "z_gmpPrefs@1"
         },
         {
           "command": "markdown-preview-gh.resetPreferences",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer",
           "group": "z_gmpPrefs@2"
         },
         {
           "command": "markdown-preview-gh.openFileOnGitHub",
-          "when": "webviewId == 'markdown.preview' && !mpghViewer && !isWeb && markdownPreviewGh.isGitHubRepo",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && !isWeb && markdownPreviewGh.isGitHubRepo",
           "group": "z_gmpSource@1"
         }
       ],

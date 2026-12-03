@@ -1064,8 +1064,10 @@ As PNG`, `Copy This Diagram As PNG`, and `Copy This Section As PNG`. Each
   clicked block. They work in every window kind because the copy happens in
   the preview page.
 
-The context menu entries appear in the preview (`webviewId ==
-'markdown.preview' && !mpghViewer`); the export commands also appear in the
+The context menu entries appear in both previews: the side preview and the
+`Open as Preview` custom editor (`(webviewId == 'markdown.preview' ||
+webviewId == 'vscode.markdown.preview.editor') && !mpghViewer`); the export
+commands also appear in the
 Command Palette for Markdown files (desktop only). The `mpghViewer` context
 key comes from the image viewer layer (`data-vscode-context`), so none of
 these entries is offered while the pointer is over a zoomed image or diagram:

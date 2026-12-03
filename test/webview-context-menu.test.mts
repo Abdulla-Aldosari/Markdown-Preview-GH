@@ -42,7 +42,11 @@ test('every preview context menu entry is hidden while the image viewer layer is
     for (const entry of entries) {
         const name = entry.command ?? entry.submenu;
         assert.ok(entry.when, `${name} needs a when clause`);
-        assert.match(entry.when, /^webviewId == 'markdown\.preview' && !mpghViewer( &&|$)/, `${name} must carry !mpghViewer`);
+        assert.match(
+            entry.when,
+            /^\(webviewId == 'markdown\.preview' \|\| webviewId == 'vscode\.markdown\.preview\.editor'\) && !mpghViewer( &&|$)/,
+            `${name} must cover both previews and carry !mpghViewer`
+        );
     }
 });
 
@@ -113,7 +117,11 @@ test('each block command is titled for its block and appears only over that kind
         assert.equal(manifest.contributes.commands.find((item) => item.command === command)?.title, title);
         const matching = entries.filter((item) => item.command === command);
         assert.equal(matching.length, 1, `${command} must have one preview context menu entry`);
-        assert.equal(matching[0].when, `webviewId == 'markdown.preview' && !mpghViewer && mpghBlock == '${kind}' && markdownPreviewGh.canCopyBlockImage`, `${command} when clause`);
+        assert.equal(
+            matching[0].when,
+            `(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && mpghBlock == '${kind}' && markdownPreviewGh.canCopyBlockImage`,
+            `${command} when clause`
+        );
         const palette = manifest.contributes.menus['commandPalette'].find((item) => item.command === command);
         assert.equal(palette?.when, 'false', `${command} needs a clicked block, so the Command Palette must not list it`);
     }
