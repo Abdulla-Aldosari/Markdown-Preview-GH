@@ -74,6 +74,29 @@ test('a real browser waits for the ready marker before the page is handed over',
     }
 });
 
+/**
+ * The ports above 1024 that Chromium refuses to connect to (`ERR_UNSAFE_PORT`,
+ * `kRestrictedPorts` in its `net/base/port_util.cc`). A server that the system
+ * happens to put on one of them cannot be reached by the browser under test.
+ */
+const portsChromiumRefuses = new Set([1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
+
+/** How many times a server is moved to another port before the test gives up. */
+const portAttempts = 20;
+
+/** Starts a server on a port the system picked, and on another one while the browser would refuse it. */
+async function listenOnReachablePort(server: http.Server): Promise<number> {
+    for (let attempt = 0; attempt < portAttempts; attempt++) {
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        const { port } = server.address() as { port: number };
+        if (!portsChromiumRefuses.has(port)) {
+            return port;
+        }
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+    throw new Error(`the system gave ${portAttempts} ports in a row that the browser refuses`);
+}
+
 /** Serves a page whose first byte arrives `delayMs` after the headers, so the browser commits an empty document first. */
 async function serveLatePage(html: string, delayMs: number): Promise<{ url: string; close(): Promise<void> }> {
     const server = http.createServer((_request, response) => {
@@ -81,8 +104,7 @@ async function serveLatePage(html: string, delayMs: number): Promise<{ url: stri
         response.flushHeaders();
         setTimeout(() => response.end(html), delayMs);
     });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const { port } = server.address() as { port: number };
+    const port = await listenOnReachablePort(server);
     return { url: `http://127.0.0.1:${port}/`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 

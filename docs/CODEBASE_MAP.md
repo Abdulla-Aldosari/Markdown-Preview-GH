@@ -1227,7 +1227,9 @@ One test file per module, all run with `npm test`:
 - `test/headless-export.test.mts` - the launch arguments, and (skipped when no
   browser is installed) a real browser that prints a PDF, waits for the ready
   marker, hands over a page whose body arrives late complete (with and without
-  the marker), stops on a timeout and on an aborted signal, and always deletes
+  the marker; the local server it uses moves off the ports Chromium refuses
+  with `ERR_UNSAFE_PORT`, which the system can hand out), stops on a timeout
+  and on an aborted signal, and always deletes
   its temporary profile; a missing executable fails clearly, and a process
   that exits at once (Node given the browser arguments) reports its exit code
   and its standard error.
