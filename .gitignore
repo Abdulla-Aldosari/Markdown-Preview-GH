@@ -1,6 +1,7 @@
 node_modules
 .vscode/settings.json
 .vscode/runbox.*
+.vscode/mindstream.*
 .devdeck/
 .cline/
 .mindstream/
