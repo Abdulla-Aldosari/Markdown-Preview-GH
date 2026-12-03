@@ -5,7 +5,7 @@
 | Command                                                   | Why it can be missing                                                                                                             |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | **Open in Browser**, **Print...**, **Export As... > PDF** | VS Code for the Web cannot open a local browser, so these are hidden there. **Export As... > HTML** works on the web.             |
-| **Open File on GitHub**                                   | Hidden on the web, and hidden unless the file is tracked by git in a repository that has a github.com remote.                     |
+| **Open File on GitHub**                                   | Hidden on the web, and hidden unless the file is tracked by git in a repository that has a github.com remote (see below).         |
 | **Copy This ... As PNG**                                  | Each entry appears only over its own kind of block (a heading, a table, a code block, or a diagram), and not over a zoomed image. |
 | Any entry of this extension                               | While the zoom viewer is open, only the built-in **Cut**, **Copy**, and **Paste** entries are offered. Close the viewer first.    |
 
@@ -35,6 +35,23 @@ The message says that the browser's sandbox could not start, and offers an **Ope
 A rebuild creates a new container, so a browser installed by hand is gone afterwards; `postCreateCommand` installs it again. Leave that line out when the image already contains a browser.
 
 `seccomp=unconfined` removes the system-call filter from the whole container, not only from the browser. Use it for containers you trust.
+
+## Open File on GitHub is missing
+
+The entry needs all of these:
+
+- The file is tracked by git and committed (an ignored, new, or untracked file is not on github.com).
+- The repository has a remote that points at github.com. `origin` is tried first.
+- On the web the entry is never shown.
+
+A remote can name an alias from your SSH configuration instead of `github.com`, for example `git@github-work:owner/repo.git` with this entry in `~/.ssh/config`:
+
+```
+Host github-work
+  HostName github.com
+```
+
+The extension asks `ssh -G github-work` for the real host name, so this works when `ssh` is installed and the alias resolves to `github.com`. In a remote window the lookup runs on the remote machine, so the alias must exist in the SSH configuration there. If the entry is still missing, turn on the diagnostic log below: a line such as `check: ssh alias github-work -> github.com` shows what `ssh` answered, and `unresolved` means it could not be resolved.
 
 ## Diagnostic log
 

@@ -42,7 +42,7 @@ const baseScopes = [
         'the headless browser engine behind PDF and PNG export: DevTools pipe framing, browser discovery, the ready marker, and the Node-only process and page driver',
         ['src/headless/'],
     ],
-    ['githubUrl', 'GitHub remote parsing and GitHub file URL building', ['src/github-url.mts']],
+    ['githubUrl', 'GitHub remote parsing, SSH alias resolution, and GitHub file URL building', ['src/github-url.mts', 'src/ssh-host.mts']],
     ['workspaceTrust', 'the trust gate that blocks Export As, Open in Browser, and Print in untrusted workspaces', ['src/workspace-trust.mts']],
     [
         'mermaid-preview',

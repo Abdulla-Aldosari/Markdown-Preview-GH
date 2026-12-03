@@ -10,10 +10,13 @@ import {
     buildGithubFileUrl,
     computeRelativePath,
     findGithubRemote,
+    findGithubRemoteResolved,
     GIT_STATUS_IGNORED,
     GIT_STATUS_UNTRACKED,
     isIgnoredOrUntracked,
     parseGithubRemote,
+    parseSshHostname,
+    sshAliasOf,
     type GithubRemote,
 } from '../src/github-url.mts';
 
@@ -162,4 +165,82 @@ test('buildGithubFileUrl percent-encodes path segments and the branch', () => {
 test('buildGithubFileUrl keeps sub-group owners and empty paths', () => {
     assert.equal(buildGithubFileUrl({ owner: 'org/team', repo: 'repo', branch: 'main', relativePath: 'readme.md' }), 'https://github.com/org/team/repo/blob/main/readme.md');
     assert.equal(buildGithubFileUrl({ owner: 'owner', repo: 'repo', branch: 'main', relativePath: '' }), 'https://github.com/owner/repo/blob/main/');
+});
+
+test('parseGithubRemote accepts the ssh.github.com host and a resolved alias host', () => {
+    assert.deepEqual(parseGithubRemote('ssh://git@ssh.github.com:443/owner/repo.git'), { owner: 'owner', repo: 'repo' });
+    assert.deepEqual(parseGithubRemote('git@github-work:owner/repo.git', 'github.com'), { owner: 'owner', repo: 'repo' });
+    assert.equal(parseGithubRemote('git@github-work:owner/repo.git', 'gitlab.com'), undefined);
+    assert.equal(parseGithubRemote('git@github-work:owner/repo.git'), undefined, 'an alias alone proves nothing');
+});
+
+test('sshAliasOf returns the host of an SSH remote that is not github.com', () => {
+    assert.equal(sshAliasOf('git@github-alwafi-go:Abdulla-Aldosari/runbox.git'), 'github-alwafi-go');
+    assert.equal(sshAliasOf('ssh://git@work.example/owner/repo.git'), 'work.example');
+    assert.equal(sshAliasOf('git+ssh://git@alias/owner/repo.git'), 'alias');
+});
+
+test('sshAliasOf ignores github.com, HTTPS, and unusable hosts', () => {
+    assert.equal(sshAliasOf('git@github.com:owner/repo.git'), undefined);
+    assert.equal(sshAliasOf('git@ssh.github.com:owner/repo.git'), undefined);
+    assert.equal(sshAliasOf('https://gitlab.com/owner/repo.git'), undefined);
+    assert.equal(sshAliasOf('github-work/owner/repo'), undefined);
+    assert.equal(sshAliasOf('-oProxyCommand=calc:owner/repo.git'), undefined, 'a host that looks like an ssh option is never passed on');
+    assert.equal(sshAliasOf(undefined), undefined);
+    assert.equal(sshAliasOf(''), undefined);
+});
+
+test('parseSshHostname reads the hostname line of ssh -G output', () => {
+    assert.equal(parseSshHostname('user git\nhostname github.com\nport 22\n'), 'github.com');
+    assert.equal(parseSshHostname('user git\r\nHostName GitHub.com\r\nport 22\r\n'), 'GitHub.com');
+    assert.equal(parseSshHostname('user git\nport 22\n'), undefined);
+    assert.equal(parseSshHostname(''), undefined);
+});
+
+test('findGithubRemoteResolved resolves an SSH alias to github.com', async () => {
+    const asked: string[] = [];
+    const found = await findGithubRemoteResolved([{ name: 'origin', fetchUrl: 'git@github-work:owner/repo.git' }], async (alias) => {
+        asked.push(alias);
+        return 'github.com';
+    });
+    assert.deepEqual(found, { owner: 'owner', repo: 'repo' });
+    assert.deepEqual(asked, ['github-work']);
+});
+
+test('findGithubRemoteResolved never asks for a remote that already names github.com', async () => {
+    let calls = 0;
+    const found = await findGithubRemoteResolved([{ name: 'origin', fetchUrl: 'git@github.com:owner/repo.git' }], async () => {
+        calls += 1;
+        return undefined;
+    });
+    assert.deepEqual(found, { owner: 'owner', repo: 'repo' });
+    assert.equal(calls, 0);
+});
+
+test('findGithubRemoteResolved skips an alias that is not GitHub or cannot be resolved', async () => {
+    const remotes: GithubRemote[] = [
+        { name: 'origin', fetchUrl: 'git@gitlab-alias:team/app.git' },
+        { name: 'mirror', fetchUrl: 'git@broken:team/app.git' },
+        { name: 'upstream', fetchUrl: 'git@github-work:owner/repo.git' },
+    ];
+    const hosts: Record<string, string | undefined> = { 'gitlab-alias': 'gitlab.com', broken: undefined, 'github-work': 'github.com' };
+    assert.deepEqual(await findGithubRemoteResolved(remotes, async (alias) => hosts[alias]), { owner: 'owner', repo: 'repo' });
+    assert.equal(await findGithubRemoteResolved(remotes.slice(0, 2), async (alias) => hosts[alias]), undefined);
+});
+
+test('findGithubRemoteResolved prefers origin and falls back to the push URL', async () => {
+    const resolve = async (): Promise<string | undefined> => 'github.com';
+    const remotes: GithubRemote[] = [
+        { name: 'fork', fetchUrl: 'git@github-work:fork/repo.git' },
+        { name: 'origin', pushUrl: 'git@github-work:owner/repo.git' },
+    ];
+    assert.deepEqual(await findGithubRemoteResolved(remotes, resolve), { owner: 'owner', repo: 'repo' });
+});
+
+test('findGithubRemoteResolved gives the same answer as findGithubRemote when no alias is involved', async () => {
+    const remotes: GithubRemote[] = [
+        { name: 'a', fetchUrl: 'https://gitlab.com/x/y.git' },
+        { name: 'origin', fetchUrl: 'https://github.com/owner/repo.git' },
+    ];
+    assert.deepEqual(await findGithubRemoteResolved(remotes, async () => undefined), findGithubRemote(remotes));
 });

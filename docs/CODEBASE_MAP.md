@@ -508,7 +508,9 @@ executablePath, url, waitForMarker, timeoutMs, signal })` creates and
 - `machine-label.mts` - pure. `describeMachine(remoteName, host)` names the
   machine the extension runs on (`this computer`, `WSL: <distribution>`, the
   SSH host, container, Codespace, or tunnel machine, by host name) and says
-  whether it is remote. `host-info.mts` (desktop bundle only) reads the host
+  whether it is remote. `ssh-host.mts` (desktop bundle only, in `src/`, not
+  in this folder) is the SSH alias resolver of Open File on GitHub, described
+  with that feature. `host-info.mts` (desktop bundle only) reads the host
   name and `WSL_DISTRO_NAME`; it is injected as `readHostInfo`.
 - `missing-browser.mts` - pure. `describeMissingBrowser(lookup, format,
 machine)` builds the error text: it says where the search ran, and for a
@@ -1092,6 +1094,22 @@ previews on screen; a listener on the repository's state re-runs the check
 whenever `git status` finishes. Remote parsing and URL building live in
 the pure `src/github-url.mts` module.
 
+A remote may name an SSH alias from the user's SSH configuration instead of
+`github.com` (`git@github-work:owner/repo.git`, where `Host github-work` has
+`HostName github.com`). `findGithubRemoteResolved` keeps the order of
+`findGithubRemote` (`origin` first) and, for an SSH URL whose host is not
+`github.com` or `ssh.github.com` (`sshAliasOf`), asks `resolveSshAlias` in
+`extension.mts` for the real host name. That function calls
+`DesktopServices.resolveSshHost`, implemented by `src/ssh-host.mts` (desktop
+bundle only: `node:child_process`), which runs `ssh -G <alias>` with
+`execFile` (no shell, a 5 second timeout, the alias passed as one argument and
+only after `sshAliasOf` checked that it is a plain host name) and reads the
+`hostname` line (`parseSshHostname`). A resolved host is remembered for the
+session; a failed lookup is not, so the next check tries again. The web
+bundle has no `ssh`, so an alias is never resolved there and the entry stays
+hidden. The diagnostic log names every lookup (`check: ssh alias <alias> ->
+<host>`).
+
 ## Tests
 
 One test file per module, all run with `npm test`:
@@ -1186,13 +1204,17 @@ One test file per module, all run with `npm test`:
   `data-src`, `srcset`, missing images, links left as written, independence
   from the save folder, and code samples.
 - `test/github-url.test.mts` - GitHub remote parsing (HTTPS, SSH, scp-like
-  forms, sub-group owners), remote selection, repository-relative paths,
-  blob URL building, and the untracked/ignored change-list filter with
-  case-insensitive path matching.
+  forms, sub-group owners), remote selection, SSH alias detection and
+  resolution (`sshAliasOf`, `parseSshHostname`, `findGithubRemoteResolved`),
+  repository-relative paths, blob URL building, and the untracked/ignored
+  change-list filter with case-insensitive path matching.
+- `test/ssh-host.test.mts` - `resolveSshHost`: the `ssh -G` call (one
+  argument, no shell, a timeout), every failure answering `undefined`, and
+  one real call when `ssh` is installed.
 - `test/github-command.test.mts` - the Open File on GitHub wiring end to
   end: the extension bundle loaded with a vscode stand-in and a fake git
   API, driving activation, editor switches, the state listener, the HEAD
-  existence check, and the command itself.
+  existence check, the SSH alias lookup, and the command itself.
 - `test/mermaid-theme-logic.test.mts` - the pure logic of the preview
   script.
 - `test/mermaid-diagram-theme.test.mts` - diagram type detection, the

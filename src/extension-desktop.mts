@@ -18,12 +18,14 @@ import { openHeadlessPage } from './headless/headless-export.mts';
 import { readHostInfo } from './headless/host-info.mts';
 import { startPageServer } from './page-server.mts';
 import type { DesktopServices } from './page-server-routes.mts';
+import { resolveSshHost } from './ssh-host.mts';
 
 const services: DesktopServices = {
     servePage: (html) => startPageServer({ html }),
     readHostInfo,
     detectBrowser,
     openHeadlessPage,
+    resolveSshHost: (alias) => resolveSshHost(alias),
 };
 
 /** Activates the extension with the Node-only services of the desktop host. */

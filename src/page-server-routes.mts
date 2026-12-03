@@ -39,6 +39,8 @@ export interface DesktopServices {
     detectBrowser(configuredPath: string | undefined): BrowserLookup;
     /** Opens a page in a private headless browser and waits until it is ready. */
     openHeadlessPage(options: HeadlessPageOptions): Promise<HeadlessPage>;
+    /** Resolves an SSH host alias to its real host name through `ssh -G`; `undefined` when it cannot. */
+    resolveSshHost(alias: string): Promise<string | undefined>;
 }
 
 /** The number of random bytes behind a page token (128 bits). */

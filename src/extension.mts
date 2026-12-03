@@ -19,7 +19,7 @@ import { buildStandaloneHtml, exportFileName, hasMathHtml, prepareMermaidHtml, r
 import { resolveDocumentUrls } from './url-resolution.mts';
 import { isUriString, prepareExportBody } from './export-body.mts';
 import type { ImageSource } from './image-embedding.mts';
-import { buildGithubFileUrl, computeRelativePath, findGithubRemote, isIgnoredOrUntracked, type GithubFileLocation } from './github-url.mts';
+import { buildGithubFileUrl, computeRelativePath, findGithubRemoteResolved, isIgnoredOrUntracked, type GithubFileLocation } from './github-url.mts';
 import { createGfmPlugin, type RenderOptions } from './markdown-plugin.mts';
 import { createBusyGuard } from './busy-guard.mts';
 import { createBlockImageController, type BlockImageController } from './block-image-command.mts';
@@ -442,6 +442,31 @@ async function resolveGitApi(): Promise<GitApiLike | undefined> {
     return undefined;
 }
 
+/** Host names already resolved for SSH aliases; a lookup that found a host is kept for the session. */
+const sshAliasLookups = new Map<string, Promise<string | undefined>>();
+
+/**
+ * Resolves the host name behind an SSH alias of a remote URL (for example
+ * `git@github-work:owner/repo.git`) through the desktop `ssh -G` service.
+ * Without that service (the web bundle) no alias can be resolved. A failed
+ * lookup is not kept, so a later check tries again.
+ */
+function resolveSshAlias(alias: string): Promise<string | undefined> {
+    let lookup = sshAliasLookups.get(alias);
+    if (!lookup) {
+        lookup = desktopServices ? desktopServices.resolveSshHost(alias) : Promise.resolve(undefined);
+        sshAliasLookups.set(alias, lookup);
+        const started = lookup;
+        void started.then((host) => {
+            logDiagnostic(`check: ssh alias ${alias} -> ${host ?? 'unresolved'}`);
+            if (host === undefined && sshAliasLookups.get(alias) === started) {
+                sshAliasLookups.delete(alias);
+            }
+        });
+    }
+    return lookup;
+}
+
 /**
  * Resolves the github.com location of a document: its repository's GitHub
  * remote, the current branch (or commit for a detached HEAD), and the
@@ -479,7 +504,7 @@ async function resolveGithubLocation(uri: vscode.Uri): Promise<GithubFileLocatio
             .join(', ');
         logDiagnostic(`check: no match for ${uri.path}; sample changes: ${sample}`);
     }
-    const repoRef = findGithubRemote(repository.state.remotes);
+    const repoRef = await findGithubRemoteResolved(repository.state.remotes, resolveSshAlias);
     if (!repoRef) {
         logDiagnostic('check: no github.com remote on this repository');
         return undefined;

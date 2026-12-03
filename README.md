@@ -126,7 +126,7 @@ Details: [Open in Browser, Print, and Export](docs/guide/export-and-print.md) an
 
 ### Open File on GitHub
 
-Open the current file on github.com from the preview context menu. It appears only when git tracks the file in a repository that has a GitHub remote.
+Open the current file on github.com from the preview context menu. It appears only when git tracks the file in a repository that has a GitHub remote. A remote that uses an SSH alias from your SSH configuration (for example `git@github-work:owner/repo.git`) is recognized when the alias points at `github.com`.
 
 ---
 

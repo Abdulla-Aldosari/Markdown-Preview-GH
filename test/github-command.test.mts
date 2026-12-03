@@ -138,7 +138,7 @@ function getExtensionBundle(): Promise<string> {
 }
 
 /** Loads the real extension bundle with a vscode stand-in and activates it. */
-async function activateExtension(vscodeStub: Record<string, unknown>): Promise<void> {
+async function activateExtension(vscodeStub: Record<string, unknown>, sshHosts: Record<string, string> = {}): Promise<void> {
     const code = await getExtensionBundle();
     const module = { exports: {} as Record<string, unknown> };
     vm.runInNewContext(code, {
@@ -146,7 +146,17 @@ async function activateExtension(vscodeStub: Record<string, unknown>): Promise<v
         exports: module.exports,
         require: (specifier: string) => {
             // The desktop bundle loads the page server's Node built-ins; this
-            // test never serves a page, so empty stand-ins are enough.
+            // test never serves a page, so empty stand-ins are enough. The
+            // `ssh -G` lookup of an SSH alias goes through `execFile`, which
+            // answers from the table the test passes in.
+            if (specifier === 'node:child_process') {
+                return {
+                    execFile: (_file: string, args: string[], _options: unknown, callback: (error: Error | null, stdout: string) => void) => {
+                        const host = sshHosts[args[1]];
+                        callback(host ? null : new Error('no such alias'), host ? `hostname ${host}\n` : '');
+                    },
+                };
+            }
             if (specifier.startsWith('node:')) {
                 return {};
             }
@@ -414,4 +424,50 @@ test('enabling diagnostic logging writes the checks to the output channel', asyn
     assert.equal(harness.outputChannelCreated, true);
     assert.ok(harness.outputLines.length > 0);
     assert.match(harness.outputLines.join('\n'), /check: resolved owner\/repo@main\/docs\/tracked\.md/);
+});
+
+test('a repository whose remote uses an SSH alias for github.com shows the entry and opens the GitHub URL', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    repo.state.remotes = [{ name: 'origin', fetchUrl: 'git@github-work:owner/repo.git', pushUrl: 'git@github-work:owner/repo.git' }];
+    const { harness, vscodeStub } = createHarness(repo);
+    await activateExtension(vscodeStub, { 'github-work': 'github.com' });
+    await flush();
+
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+
+    assert.equal(harness.setContext.get(githubContextKey), true);
+    await harness.commands.get(openFileCommand)!({ resource: trackedUri });
+    await flush();
+    assert.deepEqual(harness.opened, ['https://github.com/owner/repo/blob/main/docs/tracked.md']);
+});
+
+test('an SSH alias that points at another host keeps the entry hidden', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    repo.state.remotes = [{ name: 'origin', fetchUrl: 'git@gitlab-work:owner/repo.git' }];
+    const { harness, vscodeStub } = createHarness(repo);
+    await activateExtension(vscodeStub, { 'gitlab-work': 'gitlab.com' });
+    await flush();
+
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+
+    assert.equal(harness.setContext.get(githubContextKey), false);
+});
+
+test('an SSH alias that ssh cannot resolve keeps the entry hidden and is logged', async () => {
+    const repo = buildRepo({}, ['docs/tracked.md']);
+    repo.state.remotes = [{ name: 'origin', fetchUrl: 'git@unknown-alias:owner/repo.git' }];
+    const { harness, vscodeStub } = createHarness(repo, { diagnosticLogging: true });
+    await activateExtension(vscodeStub, {});
+    await flush();
+
+    harness.window.activeTextEditor = { document: { languageId: 'markdown', uri: FakeUri.parse(trackedUri) } };
+    harness.fireActiveEditor(harness.window.activeTextEditor);
+    await flush();
+
+    assert.equal(harness.setContext.get(githubContextKey), false);
+    assert.match(harness.outputLines.join('\n'), /ssh alias unknown-alias -> unresolved/);
 });
