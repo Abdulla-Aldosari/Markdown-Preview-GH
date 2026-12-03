@@ -2,7 +2,7 @@
     "name": "dark",
     "colorScheme": "dark",
     "source": "https://github.com/github/markup",
-    "fetchedAt": "2026-10-16",
+    "fetchedAt": "2026-12-03",
     "variables": {
         "--fgColor-accent": "#4493f8",
         "--bgColor-attention-muted": "#bb800926",

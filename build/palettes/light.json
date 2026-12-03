@@ -2,7 +2,7 @@
     "name": "light",
     "colorScheme": "light",
     "source": "https://github.com/github/markup",
-    "fetchedAt": "2026-10-16",
+    "fetchedAt": "2026-12-03",
     "variables": {
         "--fgColor-danger": "#d1242f",
         "--bgColor-attention-muted": "#fff8c5",

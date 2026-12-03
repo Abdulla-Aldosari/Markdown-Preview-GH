@@ -75,6 +75,6 @@ test('the committed snapshot composes deterministically (hash lock)', () => {
     assert.deepEqual(hashes, [
         '4737944c170445defc306c22a8869bbdaa4097906e6e670b1e6edb82dec3d65e',
         'aab4ff3d68a891ae622598a5837cfb56d0102b4c57b0fad8da180ab4599a2639',
-        '3506e99c8683627232ae9159aa4d8f3fd1b82debc9ef52360e01ab3bbf4fca47',
+        'e620236bb2b69d6ff2a7ef6ed453cf90fbe16fb52f87c4e2097cb076a6438f6f',
     ]);
 });

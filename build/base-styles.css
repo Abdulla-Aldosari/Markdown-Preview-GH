@@ -339,15 +339,15 @@
   padding-left: 2em;
 }
 
-.markdown-body ol ol,
-.markdown-body ul ol {
+.markdown-body ol ol:where(:not([type])),
+.markdown-body ul ol:where(:not([type])) {
   list-style-type: lower-roman;
 }
 
-.markdown-body ul ul ol,
-.markdown-body ul ol ol,
-.markdown-body ol ul ol,
-.markdown-body ol ol ol {
+.markdown-body ul ul ol:where(:not([type])),
+.markdown-body ul ol ol:where(:not([type])),
+.markdown-body ol ul ol:where(:not([type])),
+.markdown-body ol ol ol:where(:not([type])) {
   list-style-type: lower-alpha;
 }
 
@@ -523,6 +523,30 @@
 .markdown-body ol.no-list {
   padding: 0;
   list-style-type: none;
+}
+
+.markdown-body :where(ol:not([type])) {
+  list-style-type: decimal;
+}
+
+.markdown-body :where(ol,ul) :where(ol:not([type])) {
+  list-style-type: lower-roman;
+}
+
+.markdown-body :where(ol,ul) :where(ol,ul) :where(ol:not([type])) {
+  list-style-type: lower-alpha;
+}
+
+.markdown-body :where(ul:not([type])) {
+  list-style-type: disc;
+}
+
+.markdown-body :where(ol,ul,menu,dir) :where(ul:not([type])) {
+  list-style-type: circle;
+}
+
+.markdown-body :where(ol,ul,menu,dir) :where(ol,ul,menu,dir) :where(ul:not([type])) {
+  list-style-type: square;
 }
 
 .markdown-body ol[type=a\ s] {
