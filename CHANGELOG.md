@@ -1,10 +1,14 @@
 All notable changes to **[Markdown Preview GH](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH)** are documented here.<br>
 
-## [unreleased]
+## [1.2.2](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.2.1..v1.2.2) - 2026-12-04
 
 ### 🐛 Bug Fixes
 
+- _(extension)_ Show Open File on GitHub as soon as git is ready - ([513111c](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/513111c9fdf92b07d0aef651d65e09ead946b4be))
+- _(githubUrl)_ Show Open File on GitHub only for the previewed file - ([503cd0c](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/503cd0ce8a16b98f483eb4af79b5bc9f1a073e8a))
+- _(githubUrl)_ Recognize remotes that use an SSH host alias - ([ec424d2](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/ec424d25af9660de1a4b124148e0144db896ca31))
 - _(markdownPlugin)_ Keep dollar-brace text from turning into math - ([3730cc8](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/3730cc8706323394aa5ca2600c443a1901a89d29))
+- _(package)_ Show the context menu in the Open as Preview editor - ([ee815bd](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/ee815bd962d73a51bac3f7a0d6af2e232a393344))
 
 ## [1.2.1](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.2.0..v1.2.1) - 2026-11-02
 
