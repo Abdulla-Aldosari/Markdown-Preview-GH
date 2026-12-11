@@ -117,7 +117,7 @@
             "Narrow (640px)",
             "Normal (838px) - GitHub's width",
             "Wide (1024px)",
-            "Full (1200px)"
+            "Full (entire preview width)"
           ],
           "default": "normal"
         },

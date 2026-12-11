@@ -37,7 +37,7 @@ body,
 }
 
 .mpgh-content[data-content-width='full'] {
-    max-width: 1200px;
+    max-width: none;
 }
 
 .vscode-body.scrollBeyondLastLine {

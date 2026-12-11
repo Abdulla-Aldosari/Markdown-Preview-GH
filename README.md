@@ -165,15 +165,15 @@ Right-click inside the preview to reach every command. Some are also listed in t
 
 These settings define the global defaults. Per-file preferences always take priority for the files they are set on.
 
-| Setting                                  | Default  | Description                                                                                              |
-| ---------------------------------------- | :------: | -------------------------------------------------------------------------------------------------------- |
-| `markdown-preview-gh.colorTheme`         |  `auto`  | How the preview picks its theme: `auto` (match the editor), `dark`, or `light`.                          |
-| `markdown-preview-gh.contentDirection`   |  `ltr`   | Content direction: `ltr`, `rtl`, or `auto` (detected from the content).                                  |
-| `markdown-preview-gh.contentWidth`       | `normal` | Content width: `narrow` (640px), `normal` (838px), `wide` (1024px), or `full` (1200px).                  |
-| `markdown-preview-gh.diagnosticLogging`  | `false`  | Writes diagnostic messages to the **Markdown Preview GH** output channel.                                |
-| `markdown-preview-gh.export.browserPath` |  empty   | Full path of the Chromium-based browser used by **Export As... > PDF**. Empty detects one automatically. |
-| `markdown-preview-gh.blockImageScale`    |   `1`    | Scale of the PNG made by **Copy This ... As PNG**: `1` (actual size), `1.5`, `2`, `2.5`, or `3`.         |
-| `markdown-preview-gh.blockImageRadius`   |   `10`   | Corner radius of the PNG made by **Copy This ... As PNG**: `0` (square) to `16`, in pixels.              |
+| Setting                                  | Default  | Description                                                                                               |
+| ---------------------------------------- | :------: | --------------------------------------------------------------------------------------------------------- |
+| `markdown-preview-gh.colorTheme`         |  `auto`  | How the preview picks its theme: `auto` (match the editor), `dark`, or `light`.                           |
+| `markdown-preview-gh.contentDirection`   |  `ltr`   | Content direction: `ltr`, `rtl`, or `auto` (detected from the content).                                   |
+| `markdown-preview-gh.contentWidth`       | `normal` | Content width: `narrow` (640px), `normal` (838px), `wide` (1024px), or `full` (the entire preview width). |
+| `markdown-preview-gh.diagnosticLogging`  | `false`  | Writes diagnostic messages to the **Markdown Preview GH** output channel.                                 |
+| `markdown-preview-gh.export.browserPath` |  empty   | Full path of the Chromium-based browser used by **Export As... > PDF**. Empty detects one automatically.  |
+| `markdown-preview-gh.blockImageScale`    |   `1`    | Scale of the PNG made by **Copy This ... As PNG**: `1` (actual size), `1.5`, `2`, `2.5`, or `3`.          |
+| `markdown-preview-gh.blockImageRadius`   |   `10`   | Corner radius of the PNG made by **Copy This ... As PNG**: `0` (square) to `16`, in pixels.               |
 
 ## Where each feature works
 
