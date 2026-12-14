@@ -81,6 +81,8 @@ Set the content direction to `LTR`, `RTL`, or `Auto`, which detects it from the 
 
 Right-click inside the preview and open **Preferences** to set the width, the direction, and the theme for one file, without touching your global settings. A check mark shows the option in effect, and **Reset Preferences for this file** returns the file to your global settings.
 
+While the preview has the focus, keyboard shortcuts do the same without the menu, and a small message at the bottom names the new value: `Ctrl+Shift+Left` / `Right` set the direction to LTR / RTL, `Ctrl+Shift+Up` / `Down` widen or narrow the content, `Ctrl+Shift+D` / `L` pick the dark or light theme, and `Ctrl+Shift+Delete` resets the file.
+
 <p align="center">
   <img src="images/readme/context-menu-preferences-submenu.png" alt="The Preferences submenu with a check mark beside each option in effect" />
 </p>
