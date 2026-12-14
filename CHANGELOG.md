@@ -1,5 +1,12 @@
 All notable changes to **[Markdown Preview GH](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH)** are documented here.<br>
 
+## [1.3.0](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.2.2..v1.3.0) - 2026-12-14
+
+### 🚀 Features
+
+- _(css)_ Make the full width preset span the entire preview - ([3c1e904](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/3c1e904b09cf0776c93cb680ddb5dbd6f9fec9c5))
+- _(preferencesMenu)_ Add keyboard shortcuts for preview preferences - ([438efd4](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/438efd47a4c6735157d9cca5beb775e1b363e486))
+
 ## [1.2.2](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.2.1..v1.2.2) - 2026-12-04
 
 ### 🐛 Bug Fixes
