@@ -75,7 +75,7 @@ test('the Preferences submenu is declared once, hangs off the preview context me
 });
 
 test('the Preferences submenu lists every option twice, a plain and a checked command that never show together', () => {
-    assert.equal(preferencesEntries.length, preferenceOptions.length * 2);
+    assert.equal(preferencesEntries.length, preferenceOptions.length * 2 + 2, 'two more entries step the width');
     for (const option of preferenceOptions) {
         const plain = preferencesEntries.find((item) => item.command === option.command);
         const checked = preferencesEntries.find((item) => item.command === option.checkedCommand);
@@ -84,6 +84,58 @@ test('the Preferences submenu lists every option twice, a plain and a checked co
         const titles = manifest.contributes.commands.filter((item) => item.command === option.command || item.command === option.checkedCommand).map((item) => item.title);
         assert.deepEqual(titles, [option.label, option.checkedLabel]);
     }
+});
+
+test('the width step commands sit under the four widths, hidden from the Command Palette', () => {
+    const steps = [
+        ['markdown-preview-gh.preferences.width.increase', 'Increase Width', '1_width@5'],
+        ['markdown-preview-gh.preferences.width.decrease', 'Decrease Width', '1_width@6'],
+    ];
+    for (const [command, title, group] of steps) {
+        assert.equal(manifest.contributes.commands.find((item) => item.command === command)?.title, title);
+        assert.deepEqual(
+            preferencesEntries.find((item) => item.command === command),
+            { command, group }
+        );
+        assert.equal(manifest.contributes.menus['commandPalette'].find((item) => item.command === command)?.when, 'false');
+    }
+});
+
+test('the shortcuts work only while a Markdown preview has the focus and reach both commands of an option', () => {
+    const keybindings = (manifest.contributes as unknown as { keybindings: Array<{ command: string; key: string; when: string }> }).keybindings;
+    const focus = "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'";
+    for (const item of keybindings) {
+        assert.ok(item.when === focus || item.when.startsWith(`(${focus}) && `), `${item.command} must be limited to a focused preview`);
+    }
+    // The plain and the checked command share one key, so their conditions must
+    // exclude each other, or the later one hides the key of the earlier one in the menu.
+    for (const option of preferenceOptions) {
+        const plain = keybindings.find((item) => item.command === option.command);
+        const checked = keybindings.find((item) => item.command === option.checkedCommand);
+        if (plain || checked) {
+            assert.equal(plain?.when, `(${focus}) && ${option.whenUnchecked}`);
+            assert.equal(checked?.when, `(${focus}) && ${option.whenChecked}`);
+        }
+    }
+    const keyOf = (command: string): string | undefined => keybindings.find((item) => item.command === command)?.key;
+    const bound: Array<[string, string]> = [
+        ['direction.ltr', 'ctrl+shift+left'],
+        ['direction.rtl', 'ctrl+shift+right'],
+        ['theme.light', 'ctrl+shift+l'],
+        ['theme.dark', 'ctrl+shift+d'],
+    ];
+    for (const [id, key] of bound) {
+        assert.equal(keyOf(`markdown-preview-gh.preferences.${id}`), key);
+        assert.equal(keyOf(`markdown-preview-gh.preferences.${id}.checked`), key, 'the menu shows the key for the checked entry too');
+    }
+    assert.equal(keyOf('markdown-preview-gh.preferences.width.increase'), 'ctrl+shift+up');
+    assert.equal(keyOf('markdown-preview-gh.preferences.width.decrease'), 'ctrl+shift+down');
+    assert.equal(keyOf('markdown-preview-gh.resetPreferences'), 'ctrl+shift+delete');
+    assert.equal(
+        keybindings.some((item) => /\.auto/.test(item.command)),
+        false,
+        'Auto has no shortcut: Reset returns to it'
+    );
 });
 
 test('the option commands are hidden from the Command Palette and the old quick pick commands are gone', () => {

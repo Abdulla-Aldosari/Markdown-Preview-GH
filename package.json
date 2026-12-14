@@ -206,6 +206,16 @@
         "category": "Markdown Preview GH: Preferences"
       },
       {
+        "command": "markdown-preview-gh.preferences.width.increase",
+        "title": "Increase Width",
+        "category": "Markdown Preview GH: Preferences"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.width.decrease",
+        "title": "Decrease Width",
+        "category": "Markdown Preview GH: Preferences"
+      },
+      {
         "command": "markdown-preview-gh.preferences.direction.auto",
         "title": "Direction Auto",
         "category": "Markdown Preview GH: Preferences"
@@ -380,6 +390,14 @@
         },
         {
           "command": "markdown-preview-gh.preferences.width.full.checked",
+          "when": "false"
+        },
+        {
+          "command": "markdown-preview-gh.preferences.width.increase",
+          "when": "false"
+        },
+        {
+          "command": "markdown-preview-gh.preferences.width.decrease",
           "when": "false"
         },
         {
@@ -565,6 +583,14 @@
           "group": "1_width@4"
         },
         {
+          "command": "markdown-preview-gh.preferences.width.increase",
+          "group": "1_width@5"
+        },
+        {
+          "command": "markdown-preview-gh.preferences.width.decrease",
+          "group": "1_width@6"
+        },
+        {
           "command": "markdown-preview-gh.preferences.direction.auto",
           "when": "mpghDirection != 'auto'",
           "group": "2_direction@1"
@@ -625,7 +651,64 @@
           "group": "3_theme@3"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "command": "markdown-preview-gh.preferences.direction.ltr",
+        "key": "ctrl+shift+left",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghDirection != 'ltr'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.direction.rtl",
+        "key": "ctrl+shift+right",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghDirection != 'rtl'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.width.increase",
+        "key": "ctrl+shift+up",
+        "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.width.decrease",
+        "key": "ctrl+shift+down",
+        "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.theme.light",
+        "key": "ctrl+shift+l",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghTheme != 'light'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.theme.dark",
+        "key": "ctrl+shift+d",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghTheme != 'dark'"
+      },
+      {
+        "command": "markdown-preview-gh.resetPreferences",
+        "key": "ctrl+shift+delete",
+        "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.direction.ltr.checked",
+        "key": "ctrl+shift+left",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghDirection == 'ltr'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.direction.rtl.checked",
+        "key": "ctrl+shift+right",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghDirection == 'rtl'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.theme.light.checked",
+        "key": "ctrl+shift+l",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghTheme == 'light'"
+      },
+      {
+        "command": "markdown-preview-gh.preferences.theme.dark.checked",
+        "key": "ctrl+shift+d",
+        "when": "(activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor') && mpghTheme == 'dark'"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "node ./build/generate-theme-css.mts && node ./build/bundle.mts --production",

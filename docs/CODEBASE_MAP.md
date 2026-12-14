@@ -315,6 +315,13 @@ exports `githubFileContextKey` (`mpghGitHubFile`), the context value that shows
 `Open File on GitHub`; unlike the preference values it is written only when it
 is true (see `github-verdicts.mts`).
 
+### preference-shortcuts.mts
+
+Pure. `stepWidth(current, direction)` moves one preset along the widths
+without wrapping; `resolvePreviewResource(tab, rendered)` and
+`rememberRendered` find the document of the focused preview; `createNoticeStore`
+holds the one-shot toast message a render picks up (expires after 5 s).
+
 ### github-verdicts.mts
 
 Pure (no import): the store of the `Open File on GitHub` verdicts, one per
@@ -1068,7 +1075,21 @@ The commands (`commands` and `webview/context` in `package.json`):
   `.checked` twin shown while the option is in effect), grouped as width,
   direction, and theme; each stores a per-file override and refreshes the
   preview. `resetPreferences` clears the overrides of the file. The option
-  commands are hidden from the Command Palette.
+  commands are hidden from the Command Palette. Two more entries,
+  `preferences.width.increase` and `preferences.width.decrease`, step the
+  width one preset (`stepWidth` in `preference-shortcuts.mts`, no wrap).
+- Keyboard shortcuts (`contributes.keybindings`), active only while a Markdown
+  preview has the focus (`activeWebviewPanelId == 'markdown.preview' ||
+activeCustomEditorId == 'vscode.markdown.preview.editor'`):
+  `Ctrl+Shift+Left`/`Right` (direction LTR/RTL), `Up`/`Down` (width),
+  `L`/`D` (theme light/dark), `Delete` (reset). Each option key is bound to
+  both its plain and `.checked` command so the menu shows it either way.
+  Without a menu argument the commands find the document from the active tab
+  (`resolvePreviewTarget`: the custom editor names its URI; a side preview is
+  matched by the file name at the end of its title against the documents
+  rendered so far). After a change the host stores a one-shot notice
+  (`createNoticeStore`); the next render writes it as `data-mpgh-notice` on
+  `.mpgh-body` and `preview/block-image.mts` shows it with `showToast`.
 - `openInBrowser`, `print` - standalone export to the browser. Together with
   `exportHtmlLight`, `exportHtmlDark`, and `exportPdf` they are hidden in
   untrusted workspaces (`isWorkspaceTrusted`) and blocked at runtime by

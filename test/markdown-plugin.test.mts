@@ -315,3 +315,9 @@ test('raw inline HTML such as <script> is passed through, so export must stay tr
     const html = md.render('<script>alert("x")</script>\n');
     assert.match(html, /<script>alert\("x"\)<\/script>/);
 });
+
+test('a notice is written on the wrapper, escaped, and only when there is one', () => {
+    const withNotice = createRenderer({ ...defaultOptions, notice: 'Width "Wide"' }).md.render('x');
+    assert.match(withNotice, /^<div class="mpgh-body"[^>]* data-mpgh-notice="Width &quot;Wide&quot;">/);
+    assert.doesNotMatch(createRenderer().md.render('x'), /data-mpgh-notice/);
+});

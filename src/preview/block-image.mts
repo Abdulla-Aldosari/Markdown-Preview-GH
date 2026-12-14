@@ -90,7 +90,19 @@ function blocksOf(kind: BlockKind): Element[] {
 }
 
 /** Writes the context value of every block; an unchanged value is not written again. */
+/** Shows the one-shot notice the host wrote on the wrapper after a preference changed, then removes it. */
+function showPendingNotice(): void {
+    const wrapper = document.querySelector('.mpgh-body[data-mpgh-notice]');
+    const message = wrapper?.getAttribute('data-mpgh-notice');
+    if (!wrapper || !message) {
+        return;
+    }
+    wrapper.removeAttribute('data-mpgh-notice');
+    showToast(message, false);
+}
+
 function tagBlocks(): void {
+    showPendingNotice();
     for (const kind of blockKinds) {
         blocksOf(kind).forEach((element, index) => {
             const value = JSON.stringify({ [blockContextKey]: kind, [blockIndexContextKey]: index });

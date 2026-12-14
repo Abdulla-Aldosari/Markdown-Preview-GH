@@ -30,6 +30,8 @@ export interface RenderOptions {
      * GitHub`; `false` and `undefined` (not worked out yet) write nothing.
      */
     githubFile?: boolean;
+    /** A one-shot message the preview shows as a toast when it loads (a preference just changed). */
+    notice?: string;
 }
 
 /**
@@ -309,7 +311,8 @@ function installGfmExtensions(markdownIt: MarkdownIt, getRenderOptions: RenderOp
         const env: RenderEnv | undefined = args[2];
         const doc = env && env.currentDocument;
         const resource = doc ? doc.toString() : '';
-        const { direction, width, themeMode, githubFile } = getRenderOptions(resource);
+        const { direction, width, themeMode, githubFile, notice } = getRenderOptions(resource);
+        const noticeAttribute = notice ? ` data-mpgh-notice="${markdownIt.utils.escapeHtml(notice)}"` : '';
         currentRenderDirection = direction;
         const context = markdownIt.utils.escapeHtml(
             JSON.stringify({
@@ -319,7 +322,7 @@ function installGfmExtensions(markdownIt: MarkdownIt, getRenderOptions: RenderOp
             })
         );
         const html = reclassifyMermaidPlaceholders(render.apply(markdownIt.renderer, args));
-        return `<div class="mpgh-body" dir="${direction}" data-vscode-context='${context}' data-theme-mode="${themeMode}">
+        return `<div class="mpgh-body" dir="${direction}" data-vscode-context='${context}' data-theme-mode="${themeMode}"${noticeAttribute}>
                     <div class="mpgh-content" data-content-width="${width}">${html}</div>
                 </div>`;
     };

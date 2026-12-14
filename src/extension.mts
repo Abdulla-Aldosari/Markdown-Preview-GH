@@ -14,6 +14,16 @@
 import * as vscode from 'vscode';
 import type MarkdownIt from 'markdown-it';
 import { resolveColorMode } from './color-mode.mts';
+import {
+    createNoticeStore,
+    rememberRendered,
+    resetNotice,
+    resolvePreviewResource,
+    stepWidth,
+    widthStepCommands,
+    type PreviewTab,
+    type WidthDirection,
+} from './preference-shortcuts.mts';
 import { preferenceOptions, type PreferenceKey, type PreferenceOption } from './preferences-menu.mts';
 import { buildStandaloneHtml, exportFileName, hasMathHtml, prepareMermaidHtml, resolveExportThemeMode, toLocalFileUri, type ThemeMode } from './export-html.mts';
 import { resolveDocumentUrls } from './url-resolution.mts';
@@ -41,6 +51,12 @@ type FilePreferences = Partial<Record<PreferenceKey, string>>;
 const filePreferencesKey = 'filePreferences';
 
 let preferencesStore: vscode.Memento | undefined;
+
+/** The documents rendered so far (the most recent last), used to match a preview tab to its file. */
+const renderedDocuments: string[] = [];
+
+/** The message the next render of a document shows as a toast after a preference changed. */
+const previewNotices = createNoticeStore(() => Date.now());
 
 let extensionContext: vscode.ExtensionContext | undefined;
 
@@ -190,6 +206,9 @@ export function activate(context: vscode.ExtensionContext, services?: DesktopSer
         const handler = (args: CommandArgs): Promise<void> => setPreferenceCommand(option, args);
         context.subscriptions.push(vscode.commands.registerCommand(option.command, handler), vscode.commands.registerCommand(option.checkedCommand, handler));
     }
+    for (const direction of ['increase', 'decrease'] as const) {
+        context.subscriptions.push(vscode.commands.registerCommand(widthStepCommands[direction], (args: CommandArgs) => stepWidthCommand(direction, args)));
+    }
 
     context.subscriptions.push(
         vscode.commands.registerCommand('markdown-preview-gh.resetPreferences', resetPreferencesCommand),
@@ -226,7 +245,10 @@ export function activate(context: vscode.ExtensionContext, services?: DesktopSer
         refresh: () => void vscode.commands.executeCommand('markdown.preview.refresh'),
         log: logDiagnostic,
     });
-    const gfmPlugin = createGfmPlugin((resource) => ({ ...getRenderOptions(resource), githubFile: githubVerdicts?.verdictFor(resource) }));
+    const gfmPlugin = createGfmPlugin((resource) => {
+        rememberRendered(renderedDocuments, resource);
+        return { ...getRenderOptions(resource), githubFile: githubVerdicts?.verdictFor(resource), notice: previewNotices.take(resource) };
+    });
     return {
         /**
          * Receives the preview's Markdown-it instance.
@@ -286,12 +308,51 @@ function registerBlockImageCommands(context: vscode.ExtensionContext): void {
  * @param args The command arguments carrying the document URI.
  */
 async function setPreferenceCommand(option: PreferenceOption, args: CommandArgs): Promise<void> {
-    const resource = args && args.resource ? String(args.resource) : undefined;
+    const resource = resolvePreviewTarget(args);
     if (!resource) {
         return;
     }
     setFilePreference(resource, option.key, option.value);
+    previewNotices.set(resource, option.label);
     await vscode.commands.executeCommand('markdown.preview.refresh');
+}
+
+/**
+ * Moves the content width of the previewed document one preset up or down
+ * (the keyboard shortcuts and the two width entries of the submenu).
+ * @param direction Whether the width grows or shrinks.
+ * @param args The command arguments carrying the document URI, if any.
+ */
+async function stepWidthCommand(direction: WidthDirection, args: CommandArgs): Promise<void> {
+    const resource = resolvePreviewTarget(args);
+    if (!resource) {
+        return;
+    }
+    const width = stepWidth(getContentWidth(resource), direction);
+    const option = preferenceOptions.find((item) => item.key === 'contentWidth' && item.value === width);
+    setFilePreference(resource, 'contentWidth', width);
+    previewNotices.set(resource, option ? option.label : width);
+    await vscode.commands.executeCommand('markdown.preview.refresh');
+}
+
+/**
+ * Finds the document a preference command is for: the menu argument when
+ * there is one, otherwise the preview that has the focus (a keyboard
+ * shortcut carries no argument).
+ */
+function resolvePreviewTarget(args: CommandArgs): string | undefined {
+    if (args && args.resource) {
+        return String(args.resource);
+    }
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    const label = vscode.window.tabGroups.activeTabGroup.activeTab?.label ?? '';
+    let tab: PreviewTab;
+    if (input instanceof vscode.TabInputCustom) {
+        tab = { kind: 'custom', uri: input.uri.toString() };
+    } else if (input instanceof vscode.TabInputWebview) {
+        tab = { kind: 'webview', label };
+    }
+    return resolvePreviewResource(tab, renderedDocuments);
 }
 
 /**
@@ -300,11 +361,12 @@ async function setPreferenceCommand(option: PreferenceOption, args: CommandArgs)
  * @param args The command arguments carrying the document URI.
  */
 async function resetPreferencesCommand(args: CommandArgs): Promise<void> {
-    const resource = args && args.resource ? String(args.resource) : undefined;
+    const resource = resolvePreviewTarget(args);
     if (!resource) {
         return;
     }
     resetFilePreferences(resource);
+    previewNotices.set(resource, resetNotice);
     await vscode.commands.executeCommand('markdown.preview.refresh');
 }
 
