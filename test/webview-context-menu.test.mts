@@ -18,7 +18,12 @@ interface MenuEntry {
 }
 
 const manifest = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
-    contributes: { menus: Record<string, MenuEntry[]>; commands: { command: string; title?: string }[]; submenus: { id: string; label: string }[] };
+    contributes: {
+        menus: Record<string, MenuEntry[]>;
+        commands: { command: string; title?: string }[];
+        submenus: { id: string; label: string }[];
+        keybindings: { command: string }[];
+    };
 };
 const entries = manifest.contributes.menus['webview/context'];
 const exportEntries = manifest.contributes.menus['markdown-preview-gh.exportAs'];
@@ -48,6 +53,15 @@ test('every preview context menu entry is hidden while the image viewer layer is
             `${name} must cover both previews and carry !mpghViewer`
         );
     }
+});
+
+test('Reload Preview is the first entry of the menu, has no shortcut, and stays out of the Command Palette', () => {
+    const command = 'markdown-preview-gh.reloadPreview';
+    assert.equal(manifest.contributes.commands.find((item) => item.command === command)?.title, 'Reload Preview');
+    const groups = entries.map((item) => item.group ?? '').sort();
+    assert.equal(entries.find((item) => item.command === command)?.group, groups[0]);
+    assert.equal(manifest.contributes.menus['commandPalette'].find((item) => item.command === command)?.when, 'false');
+    assert.ok(!manifest.contributes.keybindings.some((item) => item.command === command), 'no shortcut');
 });
 
 test('the Export As submenu is declared once and hangs off the preview context menu', () => {

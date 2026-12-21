@@ -150,6 +150,7 @@ Right-click inside the preview to reach every command. Some are also listed in t
 
 | Command                         | Where to find it                      |
 | ------------------------------- | ------------------------------------- |
+| Reload Preview                  | Preview context menu                  |
 | Preferences                     | Preview context menu                  |
 | Reset Preferences for this file | Preview context menu                  |
 | Open in Browser                 | Preview context menu, Command Palette |

@@ -281,6 +281,11 @@
         "category": "Markdown Preview GH"
       },
       {
+        "command": "markdown-preview-gh.reloadPreview",
+        "title": "Reload Preview",
+        "category": "Markdown Preview GH"
+      },
+      {
         "command": "markdown-preview-gh.openInBrowser",
         "title": "Open in Browser",
         "category": "Markdown Preview GH"
@@ -453,6 +458,10 @@
           "when": "false"
         },
         {
+          "command": "markdown-preview-gh.reloadPreview",
+          "when": "false"
+        },
+        {
           "command": "markdown-preview-gh.openInBrowser",
           "when": "editorLangId == markdown && !isWeb && isWorkspaceTrusted"
         },
@@ -490,6 +499,11 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "markdown-preview-gh.reloadPreview",
+          "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer",
+          "group": "z_gmp0Reload@1"
+        },
         {
           "command": "markdown-preview-gh.copyTableAsPng",
           "when": "(webviewId == 'markdown.preview' || webviewId == 'vscode.markdown.preview.editor') && !mpghViewer && mpghBlock == 'table' && markdownPreviewGh.canCopyBlockImage",

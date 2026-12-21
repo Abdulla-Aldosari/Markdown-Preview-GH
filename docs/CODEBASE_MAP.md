@@ -1094,6 +1094,11 @@ activeCustomEditorId == 'vscode.markdown.preview.editor'`):
   such as `untitled:Untitled-1` matches too). After a change the host stores a one-shot notice
   (`createNoticeStore`); the next render writes it as `data-mpgh-notice` on
   `.mpgh-body` and `preview/block-image.mts` shows it with `showToast`.
+- `reloadPreview` - titled `Reload Preview`, the first entry of the preview
+  context menu (group `z_gmp0Reload@1`, after the built-in cut/copy/paste group
+  `5_cutcopypaste` and before every group of the extension). It runs
+  `markdown.preview.refresh`, so the preview is rendered again from the open
+  document. It has no keyboard shortcut and is hidden from the Command Palette.
 - `openInBrowser`, `print` - standalone export to the browser. Together with
   `exportHtmlLight`, `exportHtmlDark`, and `exportPdf` they are hidden in
   untrusted workspaces (`isWorkspaceTrusted`) and blocked at runtime by

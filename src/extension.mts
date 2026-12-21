@@ -212,6 +212,7 @@ export function activate(context: vscode.ExtensionContext, services?: DesktopSer
 
     context.subscriptions.push(
         vscode.commands.registerCommand('markdown-preview-gh.resetPreferences', resetPreferencesCommand),
+        vscode.commands.registerCommand('markdown-preview-gh.reloadPreview', () => vscode.commands.executeCommand('markdown.preview.refresh')),
         vscode.commands.registerCommand(
             'markdown-preview-gh.openInBrowser',
             trustGated((args: unknown) => exportDocumentCommand(args, false))
