@@ -1,5 +1,15 @@
 All notable changes to **[Markdown Preview GH](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH)** are documented here.<br>
 
+## [1.4.0](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.3.0..v1.4.0) - 2026-12-21
+
+### 🚀 Features
+
+- _(extension)_ Add a Reload Preview option to the preview menu - ([a43c4f8](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/a43c4f88e54d1c8998406e1c57d61f952132bce8))
+
+### 🐛 Bug Fixes
+
+- _(preferencesMenu)_ Make shortcuts work on unsaved files - ([4ce08ab](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/commit/4ce08abcd69d8df176cf17f3eb98399f011c3873))
+
 ## [1.3.0](https://github.com/Abdulla-Aldosari/Markdown-Preview-GH/compare/v1.2.2..v1.3.0) - 2026-12-14
 
 ### 🚀 Features
