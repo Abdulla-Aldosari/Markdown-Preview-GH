@@ -352,7 +352,17 @@ function resolvePreviewTarget(args: CommandArgs): string | undefined {
     } else if (input instanceof vscode.TabInputWebview) {
         tab = { kind: 'webview', label };
     }
-    return resolvePreviewResource(tab, renderedDocuments);
+    return resolvePreviewResource(tab, renderedDocuments, previewFileName);
+}
+
+/**
+ * The file name the preview puts in its tab title: the last segment of the
+ * parsed URI path, which also covers URIs without a slash such as
+ * `untitled:Untitled-1`.
+ */
+function previewFileName(resource: string): string {
+    const path = vscode.Uri.parse(resource).path;
+    return path.slice(path.lastIndexOf('/') + 1);
 }
 
 /**

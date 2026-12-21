@@ -319,7 +319,9 @@ is true (see `github-verdicts.mts`).
 
 Pure. `stepWidth(current, direction)` moves one preset along the widths
 without wrapping; `resolvePreviewResource(tab, rendered)` and
-`rememberRendered` find the document of the focused preview; `createNoticeStore`
+`rememberRendered` find the document of the focused preview (the optional
+`nameOf` argument of `resolvePreviewResource` reads the file name of a
+document; the default cuts the URI text after the last `/`); `createNoticeStore`
 holds the one-shot toast message a render picks up (expires after 5 s).
 
 ### github-verdicts.mts
@@ -1087,7 +1089,9 @@ activeCustomEditorId == 'vscode.markdown.preview.editor'`):
   Without a menu argument the commands find the document from the active tab
   (`resolvePreviewTarget`: the custom editor names its URI; a side preview is
   matched by the file name at the end of its title against the documents
-  rendered so far). After a change the host stores a one-shot notice
+  rendered so far; the name of a document is read from its parsed URI path
+  (`previewFileName`), as the preview builds its title, so an unsaved document
+  such as `untitled:Untitled-1` matches too). After a change the host stores a one-shot notice
   (`createNoticeStore`); the next render writes it as `data-mpgh-notice` on
   `.mpgh-body` and `preview/block-image.mts` shows it with `showToast`.
 - `openInBrowser`, `print` - standalone export to the browser. Together with

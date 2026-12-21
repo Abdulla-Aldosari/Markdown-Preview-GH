@@ -62,8 +62,12 @@ function baseName(resource: string): string {
  * several files of the same name the most recently rendered one wins.
  * @param tab The active tab.
  * @param rendered The documents rendered so far, the most recent last.
+ * @param nameOf Returns the file name the editor puts in the tab title for a
+ * document. The default cuts the URI text after the last `/`, which does not
+ * fit a URI without a slash such as `untitled:Untitled-1`; the extension
+ * passes a reader that uses the parsed URI path, as the preview does.
  */
-export function resolvePreviewResource(tab: PreviewTab, rendered: readonly string[]): string | undefined {
+export function resolvePreviewResource(tab: PreviewTab, rendered: readonly string[], nameOf: (resource: string) => string = baseName): string | undefined {
     if (!tab) {
         return undefined;
     }
@@ -71,7 +75,7 @@ export function resolvePreviewResource(tab: PreviewTab, rendered: readonly strin
         return tab.uri;
     }
     const matches = rendered.filter((resource) => {
-        const name = baseName(resource);
+        const name = nameOf(resource);
         return name !== '' && (tab.label === name || tab.label.endsWith(` ${name}`));
     });
     return matches[matches.length - 1];

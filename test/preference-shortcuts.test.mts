@@ -37,6 +37,14 @@ test('a side preview tab is matched by the file name at the end of its title', (
     assert.equal(resolvePreviewResource(undefined, rendered), undefined);
 });
 
+test('an unsaved document, whose URI has no slash, is matched by its name', () => {
+    const rendered = ['untitled:Untitled-1', 'untitled:Untitled-10'];
+    assert.equal(resolvePreviewResource({ kind: 'webview', label: 'Preview Untitled-1' }, rendered), undefined, 'the default name reader keeps the scheme');
+    const pathName = (resource: string): string => resource.slice(resource.indexOf(':') + 1);
+    assert.equal(resolvePreviewResource({ kind: 'webview', label: 'Preview Untitled-1' }, rendered, pathName), 'untitled:Untitled-1');
+    assert.equal(resolvePreviewResource({ kind: 'webview', label: '[Preview] Untitled-10' }, rendered, pathName), 'untitled:Untitled-10');
+});
+
 test('files of the same name resolve to the most recently rendered one', () => {
     const rendered: string[] = [];
     rememberRendered(rendered, 'file:///a/x.md');
